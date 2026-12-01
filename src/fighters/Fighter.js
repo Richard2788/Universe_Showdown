@@ -284,7 +284,11 @@ export class Fighter {
       // Chão de verdade: no ar não existe controle (o pulo é travado no
       // impulso) — mover, agachar, atacar e bloquear exigem estar em solo.
       const onGround = grounded && this.y === 0;
-      const stunned = this.blockTimer > 0; // blockstun: sem ações até passar
+      // Stun: blockstun e hitstun travam as MESMAS ações (mover, agachar,
+      // pular e iniciar golpe). O knockback continua deslizando porque é
+      // física fora deste ramo; o buffer de 0,1 s preserva uma pressão feita
+      // perto do fim do stun (ela dispara assim que o lutador pode agir).
+      const stunned = this.blockTimer > 0 || this.hitTimer > 0;
       // ── Postura: agachar/levantar com debounce ──
       // Agachar começa imediatamente (responsivo), mas é SEGURADO por
       // CROUCH_DEBOUNCE após soltar — um tap de 1 frame não pisca entre
@@ -310,10 +314,13 @@ export class Fighter {
       // Corrida: só para frente (na direção do oponente, `this.face`), fora
       // de agachar, blockstun e hitstun. No ar a velocidade do impulso é
       // mantida (pulo corrido) mas `running` fica false — a animação é 'jump'.
-      const moving = actions.left !== actions.right;
+      // Boolean() é obrigatório: o InputManager só cria a chave quando a ação
+      // é usada, então soltar a direita deixa `{ right: false }` com `left`
+      // undefined. `undefined !== false` daria "andando" parado (walk no idle).
+      const moving = Boolean(actions.left) !== Boolean(actions.right);
       const dir = actions.right ? 1 : actions.left ? -1 : 0;
       const forward = moving && dir === this.face;
-      const canRun = onGround && !stunned && this.hitTimer <= 0
+      const canRun = onGround && !stunned
         && !this.crouch && Boolean(actions.run) && forward;
       this.running = canRun && this.y === 0;
       // Pulo: consome o buffer de 0,1 s (a borda foi registrada no topo do

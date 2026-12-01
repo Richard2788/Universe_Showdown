@@ -26,7 +26,7 @@ Ainda não é o MVP completo: faltam save/progressão persistente, seleção de 
 | Cenário e música por fase | Implementado | Envio na interface (IndexedDB) ou pasta `public/assets/phases/<fase>/`; precedência envio > pasta > procedural/silêncio; `PhaseAssets.js`, `PhaseMusic.js`, `PhaseAssetsPanel.js`. |
 | Áudio (SFX) | Pendente | Efeitos de soco/bloqueio/round ainda não implementados (a música de fase existe). |
 | On-line e persistência | Pendente | Fora do MVP; não há backend obrigatório. |
-| Testes automatizados | Implementado | 18 arquivos de teste, 46 suítes e 197 checks passando (`npm test`). |
+| Testes automatizados | Implementado | 19 arquivos de teste, 48 suítes e 207 checks passando (`npm test`). |
 | Publicação | Pendente | Instruções de Render existem; não há URL publicada registrada. |
 | Validação em celular físico | Pendente | Nenhum registro de teste em Android/iOS real. |
 | Licenças de assets | Pendente | Origem/licença do Plasmo, da Sable e do Plantsfleshx ainda não documentada; ver `CREDITS.md`. |
@@ -59,7 +59,7 @@ Ainda não é o MVP completo: faltam save/progressão persistente, seleção de 
 
 Em 2026-11-30:
 
-- `npm test` → **197 checks aprovados**, 46 suítes, 0 falhas.
+- `npm test` → **207 checks aprovados**, 48 suítes, 0 falhas.
 - `npm run build` → **build concluída sem erro**.
 - Smoke visual no Chrome headless (`?enemy=plantsfleshx&debug=1`): kit do Plantsfleshx carregado (11 folhas no animador), fase 4 da campanha aplicada (`PLANTSFLESHX`, vida 140, hurtbox 52 × 125), alcance de médio alcance ativo e partida rápida mapeando para `plantsfleshx` — 0 erros de console.
 - `sat` consta em `package.json`, mas **não é importado** por nenhum módulo de `src/` ou `tests/`.
@@ -489,7 +489,7 @@ Não há classe de máquina de estados explícita; as prioridades e transições
 
 ### Testes
 
-- 18 arquivos de teste em `tests/` (mais `helpers.mjs`), 46 suítes, 197 checks.
+- 19 arquivos de teste em `tests/` (mais `helpers.mjs`), 48 suítes, 207 checks.
 - Cobertura: loop, input, HUD, defesa, knockback, locomoção, corrida, pulo travado, altura de golpe, efeito de bloqueio, bloqueio clássico da IA, âncoras e integridade dos dados do Plasmo, arte/pivôs da Sable, arte/pivôs/alcance do Plantsfleshx, buffers WS/iWS e cenário/música por fase (precedência, `coverRect`, validação e ciclo da música).
 - Os testes são contrato de regressão: mudanças de balanceamento exigem justificativa e atualização explícita dos testes.
 - Não há testes de navegador, DOM real, touch físico ou e2e.

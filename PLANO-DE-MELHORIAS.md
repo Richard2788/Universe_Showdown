@@ -44,7 +44,7 @@
 - [x] Arte real do Plasmo por estado, âncoras por frame e fallback placeholder para o oponente; Sable e Plantsfleshx com spritesheets nativas importadas como estão (grade, pivôs e `groundOffset` declarados no código).
 - [x] HUD em DOM com vida, rótulos e status; na campanha, fase/round, timer e pontuação.
 - [x] Cenário e música por fase via transferência de arquivos (painel no menu ou pasta `public/assets/phases/<fase>/`), com botão **SOM** persistente.
-- [x] Testes automatizados: 18 arquivos de teste, 46 suítes, 197 checks.
+- [x] Testes automatizados: 19 arquivos de teste, 48 suítes, 207 checks.
 - [x] Build de produção verificada sem erros.
 
 ### O que falta para o MVP

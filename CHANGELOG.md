@@ -51,9 +51,15 @@ Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 - `scripts/measure-anchors.ps1` parametrizado (`-Src`/`-Out`/`-CellWidth`) — sem parâmetros mantém o mapa fixo do Plasmo.
 - Hurtbox da Sable: altura visual 105 (paridade com o render de 96 × 1,1).
 
+### Corrigido
+
+- **Hitstun real (2026-12-01):** `Fighter.update` passou a tratar `hitTimer` como stun nas MESMAS portas do blockstun — não andar, não agachar, não pular e não iniciar golpe durante os 0,3 s de reação ao dano. O knockback continua deslizando (física fora do ramo de ações) e o buffer de 0,1 s segue valendo perto do fim do stun. Antes, leve/médio (sem knockback) não tiravam o controle do atingido, que podia andar e revidar imediatamente. Contrato em `tests/hitstun.test.mjs`.
+- **Idle correto com ações parciais (2026-12-01):** `moving` passou a comparar `Boolean(actions.left) !== Boolean(actions.right)`. O `InputManager` só cria a chave da ação usada, então soltar a direção deixava `{ right: false }` com `left` undefined — `undefined !== false` ligava `walking` e o personagem "andava no lugar" no idle. Contrato em `tests/locomotion.test.mjs`.
+- **Dependência `node` removida (2026-12-01):** o pacote `node@27.0.0-alpha.0.1.1` estava em `dependencies` (binário de ~154 MB com `preinstall`), conflitando com `engines.node >=20.19.0` e arriscando o `npm ci` do deploy. Ficou apenas `sat` (mantido, reservado para a futura integração SAT); `npm ci` limpo revalidado (15 pacotes, `node_modules` de 214 MB → 22 MB).
+
 ### Verificado
 
-- `npm test`: **197 checks aprovados**, 46 suítes, 0 falhas (contratos novos: cenário/música por fase com precedência upload > pasta, `coverRect`, validação de arquivos e ciclo da música; arte importada/pivôs da Sable, arte/pivôs/alcance do Plantsfleshx e sincronia de ataques; debounce de postura, buffers de ataque/pulo, corte da corrida ao atacar, estrutura WS/iWS e pools/punição de subida da CPU); `npm run build` concluída sem erro.
+- `npm test`: **207 checks aprovados**, 48 suítes (19 arquivos), 0 falhas — inclui os contratos novos de hitstun (`tests/hitstun.test.mjs`, 8 checks) e de ações parciais do input (`tests/locomotion.test.mjs`, 2 checks); `npm run build` concluída sem erro e `npm ci` revalidado em instalação limpa.
 - Smoke visual no Chrome headless (`?enemy=plantsfleshx&debug=1`): kit carregado (11 folhas), fase 4 `PLANTSFLESHX` (vida 140, hurtbox 52 × 125), alcances 96/118/132/104, chip `PLANTS` no menu e partida rápida mapeando para `plantsfleshx` — 0 erros de console.
 
 ## [2026-11-24] — Pulo travado e bloqueio clássico da CPU

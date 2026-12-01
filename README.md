@@ -26,7 +26,7 @@ Jogo de luta tradicional em visão lateral, concebido sob a abordagem **Mobile F
 - Arte real do Plasmo (Player 01), da Sable (adversária da fase 3) e do Plantsfleshx (adversário de médio alcance da fase 4), carregada por estado, com kits de personagem em `roster.js`; Sable e Plantsfleshx usam as spritesheets nativas importadas como estão, com célula e pivô por estado. A arte do Plantsfleshx olha nativamente para a esquerda (`meta.artFacing = -1`), então o sprite encara o oponente nas duas posições.
 - Overlay de debug (`?debug=1`) e pré-seleção de dificuldade (`?diff=`).
 - **Cenário e música por fase:** transferência de arquivos por fase da campanha (e pelo oponente correspondente na partida rápida) — envio pela interface (salvo no navegador) ou pasta `public/assets/phases/<fase>/`; sem arquivo, a fase mantém o cenário procedural e o silêncio. Detalhes em [Cenário e música por fase](#cenário-e-música-por-fase).
-- 197 checks automatizados em 18 arquivos, 46 suítes (`npm test`).
+- 207 checks automatizados em 19 arquivos, 48 suítes (`npm test`).
 
 ### Ainda não implementado
 
@@ -136,7 +136,7 @@ O `preview` serve a build para verificação local; ele não substitui um servid
 npm test
 ```
 
-Estado atual: **18 arquivos de teste, 46 suítes e 197 checks aprovados**.
+Estado atual: **19 arquivos de teste, 48 suítes e 207 checks aprovados**.
 
 ## Controles
 
