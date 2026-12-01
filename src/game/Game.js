@@ -10,6 +10,9 @@ import { RunDetector } from '../core/RunDetector.js';
 import { GameLoop } from '../core/GameLoop.js';
 import { HUD } from '../ui/HUD.js';
 import { MatchManager } from './MatchManager.js';
+import { PhaseAssets, phaseForCharacter } from '../assets/PhaseAssets.js';
+import { PhaseMusic } from '../assets/PhaseMusic.js';
+import { PHASES } from '../config/match.js';
 import {
   WIDTH, HEIGHT, STEP, MAX_FRAME_DELTA, STAGE_MARGIN,
   PLAYER_SPAWN_X, ENEMY_SPAWN_X, isDebugEnabled,
@@ -36,6 +39,7 @@ export class Game {
       // Plasmo: conteúdo normalizado a ~96px (metade do mais alto); escala
       // total 1.1 × 1 ≈ mesmo tamanho do placeholder (~105 px).
       renderScale: this.playerKit.renderScale,
+      spriteScale: this.playerKit.spriteScale ?? null,
       hurtboxHalfWidth: this.playerKit.hurtbox.halfWidth,
       hurtboxHeight: this.playerKit.hurtbox.height,
       attacks: this.playerKit.attacks,
@@ -44,6 +48,12 @@ export class Game {
     });
     this.enemy = new Fighter(ENEMY_SPAWN_X, '#ff638c', -1);
     this.kitArtLoads = new Map();
+    // ── Cenário e música por fase (transferência de arquivos) ──
+    // Prioridade: envio no painel "Cenário e Música" (IndexedDB do navegador)
+    // > pasta public/assets/phases/<fase>/ > cenário procedural + silêncio.
+    this.phaseAssets = new PhaseAssets();
+    this.music = new PhaseMusic({ assets: this.phaseAssets });
+    this.activePhaseId = null; // fase cujos assets estão em uso (null = procedural)
     this.setupAnimators();
     if (this.enemyKit) this.applyEnemyKit(this.enemyKit);
     // ── Campanha: rounds, cronômetro e pontuação ──
@@ -152,6 +162,7 @@ export class Game {
   configureFighterKit(fighter, kit) {
     fighter.color = kit.color;
     fighter.renderScale = kit.renderScale;
+    fighter.spriteScale = kit.spriteScale ?? null;
     fighter.hurtbox = { halfWidth: kit.hurtbox.halfWidth, height: kit.hurtbox.height };
     fighter.attacks = kit.attacks;
     fighter.jumpAnim = kit.jumpAnim;
@@ -170,6 +181,7 @@ export class Game {
     this.enemy.jumpAnim = JUMP_ANIM;
     this.enemy.blockAnim = BLOCK_ANIM;
     this.enemy.blockAnimTime = BLOCK_ANIM.frames * BLOCK_ANIM.frameTime;
+    this.enemy.spriteScale = null;
   }
 
   /** Troca o kit do inimigo sem recriar o Fighter nem vazar animadores. */
@@ -332,6 +344,8 @@ export class Game {
     // Oponente com kit (ex.: Sable) mostra o NOME dele; sem kit, 'CPU'.
     this.renderer.enemyLabel = mode === 'cvc' ? 'CPU 02' : (this.enemyKit?.label ?? 'CPU');
     this.hud.setMatchLabels(mode, label, this.enemyKit?.label);
+    // Cenário/música da fase do oponente (se ele tiver fase correspondente).
+    this.setPhaseAssets(this.quickMatchPhase());
   }
 
   /** Eventos emitidos pelo MatchManager (rounds/fases da campanha). */
@@ -378,6 +392,45 @@ export class Game {
     this.bannerTimer = duration;
   }
 
+  // ── Cenário e música por fase ──────────────────────────────────────────
+  /** Fase da partida rápida: o oponente com kit mapeia para a fase dele. */
+  quickMatchPhase() {
+    // O kit expõe `id` ('sable'), não `character` — o mapeamento é por id.
+    return phaseForCharacter(this.enemyKit?.id, PHASES);
+  }
+
+  /**
+   * Ativa cenário e música de uma fase (`null` = fundo procedural e silêncio).
+   * A campanha chama com a fase atual; a partida rápida, com a fase do
+   * oponente. Os dois carregamentos são assíncronos e são cancelados se a
+   * fase mudar antes de terminar.
+   */
+  setPhaseAssets(phase) {
+    this.activePhaseId = phase?.id ?? null;
+    this.applyStage(phase?.id ?? null);
+    if (phase) this.music.play(phase.id).catch(() => {});
+    else this.music.stop();
+  }
+
+  /** Desenha o cenário da fase se houver (envio ou pasta); senão, procedural. */
+  async applyStage(phaseId) {
+    const { stage } = await this.phaseAssets.resolve(phaseId);
+    if (this.activePhaseId !== phaseId) return; // a fase mudou durante a carga
+    this.renderer.stageImage = stage?.image ?? null;
+  }
+
+  /**
+   * Recarrega os assets de uma fase depois de um envio/remoção no painel.
+   * Se a fase estiver em uso, o cenário troca na hora e a música reinicia
+   * com o arquivo novo; se não estiver, só o cache é invalidado.
+   */
+  async refreshPhaseAssets(phaseId) {
+    await this.phaseAssets.refresh(phaseId);
+    if (this.activePhaseId !== phaseId) return;
+    await this.applyStage(phaseId);
+    await this.music.refresh(phaseId);
+  }
+
   /** Configura o oponente e o HUD para a fase atual da campanha. */
   applyPhase(phase, phaseIndex, phaseCount) {
     const kit = getKit(phase.character);
@@ -392,6 +445,7 @@ export class Game {
     this.enemy.health = phase.health;
     this.enemy.color = kit?.color ?? phase.color;
     this.enemy.renderScale = kit?.renderScale ?? phase.renderScale ?? 1;
+    this.enemy.spriteScale = kit?.spriteScale ?? null;
     this.enemy.hurtbox = kit
       ? { halfWidth: kit.hurtbox.halfWidth, height: kit.hurtbox.height }
       : {
@@ -415,6 +469,8 @@ export class Game {
     this.hud.setCampaignLabels(phase, phaseIndex, phaseCount);
     this.hud.setTimer(phase.timeLimit);
     this.hud.setScore(this.match.score);
+    // Cenário e música próprios da fase (transferidos ou na pasta da fase).
+    this.setPhaseAssets(phase);
   }
 
   /** Atlas placeholder por fase (mesmo desenho, cor do personagem diferente). */
@@ -457,6 +513,7 @@ export class Game {
   openMenu() {
     if (this.mode !== 'menu') this.previousMode = this.mode;
     this.mode = 'menu';
+    this.music.pause(); // a partida continua visível, mas em silêncio
   }
 
   /** Fecha o menu e retorna ao modo anterior (pvc / cvc / campanha). */
@@ -465,6 +522,7 @@ export class Game {
     this.previousMode = null;
     this.hud.setCampaign(this.mode === 'campanha');
     this.runDetector.reset(); // não herda o duplo-toque de antes do menu
+    this.music.resume(); // retoma a mesma faixa, sem reiniciar
   }
 
   /** Troca a dificuldade da CPU em tempo real (atalhos 1/2/3 e menu). */
@@ -519,6 +577,7 @@ export class Game {
     this.startMatch('pvc');
     this.mode = 'menu';
     this.previousMode = 'pvc';
+    this.music.stop(); // voltou para o menu: silêncio até a próxima partida
   }
 
   /** Reposiciona os lutadores e restaura a vida máxima de cada um. */
@@ -531,6 +590,8 @@ export class Game {
       fighter.face = fighter === this.player ? 1 : -1;
       fighter.health = fighter.maxHealth ?? 100;
       fighter.attack = null; fighter.attackName = null;
+      fighter.attackState = null; fighter.attackFrom = null; // golpe WS/iWS limpo
+      fighter.attackBuffer = null; fighter.crouchTimer = 0; fighter.riseTimer = 0;
       fighter.attackHit = false; fighter.crouch = false; fighter.hitTimer = 0;
       fighter.jumpBuffer = 0; fighter.landingTimer = 0; fighter.walking = false;
       fighter.jumpDir = 0; fighter.jumpSpeed = 0; // sem impulso pendente de pulo

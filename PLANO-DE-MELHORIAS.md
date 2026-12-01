@@ -27,7 +27,7 @@
 | H. Conteúdo e expansão | P2 | Novos personagens, cenários e modos. | Não iniciada |
 | I. Multiplayer online | P2 | Partidas online com validação no servidor. | Não iniciada |
 
-## 3. Estado de implementação (2026-11-24)
+## 3. Estado de implementação (2026-11-30)
 
 ### O que está pronto
 
@@ -41,9 +41,10 @@
 - [x] Corrida por duplo-toque/Shift, pulo atravessável com direção travada no impulso, aterrissagem e separação de corpos.
 - [x] Menu inicial com campanha de 5 fases, modos `pvc`/`cvc`, seleção de dificuldade, tela cheia e aviso de retrato.
 - [x] Campanha com rounds (melhor de 3), cronômetro, pontuação, progressão de fase e tela de resultado.
-- [x] Arte real do Plasmo por estado, âncoras por frame e fallback placeholder para o oponente.
+- [x] Arte real do Plasmo por estado, âncoras por frame e fallback placeholder para o oponente; Sable e Plantsfleshx com spritesheets nativas importadas como estão (grade, pivôs e `groundOffset` declarados no código).
 - [x] HUD em DOM com vida, rótulos e status; na campanha, fase/round, timer e pontuação.
-- [x] Testes automatizados: 14 arquivos de teste, 30 suítes, 129 checks.
+- [x] Cenário e música por fase via transferência de arquivos (painel no menu ou pasta `public/assets/phases/<fase>/`), com botão **SOM** persistente.
+- [x] Testes automatizados: 18 arquivos de teste, 46 suítes, 197 checks.
 - [x] Build de produção verificada sem erros.
 
 ### O que falta para o MVP
@@ -52,10 +53,12 @@
 - [x] Reinício automático de round/partida na campanha (próxima fase, retry e restart); partida rápida usa o botão REINICIAR.
 - [ ] Save/progressão persistente da campanha e seleção de personagem/desbloqueios.
 - [ ] Gamepad.
-- [ ] Áudio e controle de volume.
+- [ ] Sons de efeito (SFX) e controle de volume (a música por fase com mudo já existe).
 - [ ] Pausa explícita em `visibilitychange`/perda de foco.
 - [ ] Validação de multi-touch, ergonomia e desempenho em aparelho físico.
-- [ ] Segundo personagem com arte real e arena com arte final.
+- [x] Segundo personagem com arte real (Sable, fase 3).
+- [x] Terceiro personagem com arte real e arquétipo de médio alcance (Plantsfleshx, fase 4).
+- [ ] Arena com arte final própria (cenário por fase já pode ser transferido).
 - [ ] Publicação no Render e URL pública.
 - [ ] Licença do código e origem/licença dos assets.
 

@@ -1,9 +1,8 @@
 /**
- * Espelhamento: âncora por frame (anchorX) no SpriteAnimator e integridade
- * dos frameAnchors do Plasmo e da Sable.
+ * Espelhamento: âncora do desenho (anchorX) no SpriteAnimator e integridade
+ * dos pivôs do Plasmo (frameAnchors por frame) e da Sable (anchorX por estado).
  *
- * Contrato da decisão "âncora por frame em todos os estados":
- * o draw usa -anchorX (frameAnchors[i] → anchorX → pivotX), então o
+ * Contrato: o draw usa -anchorX (frameAnchors[i] → anchorX → pivotX), então o
  * `scale(face, 1)` gira em torno do CORPO — o sprite não desliza ao virar.
  */
 import { describe, it } from 'node:test';
@@ -75,22 +74,19 @@ describe('Plasmo — integridade dos frameAnchors', () => {
   });
 });
 
-describe('Sable — integridade dos frameAnchors', () => {
-  it('todo estado tem frameAnchors com 1 âncora dentro da célula', () => {
+describe('Sable — integridade dos pivôs', () => {
+  it('todo estado declara um pivô de corpo dentro da própria célula', () => {
     for (const [name, s] of Object.entries(SABLE_DATA.states)) {
-      assert.ok(Array.isArray(s.frameAnchors), `${name}: falta frameAnchors`);
-      assert.equal(s.frameAnchors.length, s.frames,
-        `${name}: frameAnchors (${s.frameAnchors.length}) ≠ frames (${s.frames})`);
-      for (const anchor of s.frameAnchors) {
-        assert.ok(anchor >= 0 && anchor < SABLE_DATA.meta.frameWidth,
-          `${name}: âncora ${anchor} fora da célula`);
-      }
+      const fw = s.frameWidth ?? SABLE_DATA.meta.frameWidth;
+      const anchor = s.anchorX ?? s.frameAnchors?.[0] ?? SABLE_DATA.meta.pivotX;
+      assert.ok(Number.isFinite(anchor), `${name}: falta anchorX`);
+      assert.ok(anchor >= 0 && anchor < fw,
+        `${name}: pivô ${anchor} fora da célula ${fw}`);
     }
-    // Evidência de que a âncora por frame importa: o soco médio transfere o
-    // peso para frente (âncora cai ~25 px no frame estendido) e o pulo muda
-    // com a pose — sem isso o corpo deslizaria ao virar/durar o golpe.
-    const medium = SABLE_DATA.states.mediumAttack.frameAnchors;
-    assert.ok(medium[0] - medium[1] > 20,
-      'mediumAttack: frame estendido deve ter âncora bem à frente');
+    // Evidência de que o pivô segue o corpo, não a célula: o soco médio tem
+    // a célula alargada pelo braço estendido e o corpo fica à esquerda do
+    // centro — sem isso o lutador seria desenhado deslocado para a frente.
+    const medium = SABLE_DATA.states.mediumAttack;
+    assert.ok(medium.anchorX < medium.frameWidth / 2);
   });
 });

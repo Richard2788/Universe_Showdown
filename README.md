@@ -2,9 +2,9 @@
 
 Jogo de luta tradicional em visão lateral, concebido sob a abordagem **Mobile First** e executado diretamente no navegador. A experiência principal é projetada primeiro para celulares, com combate preferencialmente em orientação horizontal e controles touchscreen multi-touch. A mesma aplicação é adaptada para computadores com teclado.
 
-> **Status:** protótipo jogável (alpha), atualizado em **2026-11-24**.
-> Combate, defesa, IA, movimentação, animação do Plasmo, controles touch/teclado, modos Jogador vs CPU / CPU vs CPU e a campanha de 5 fases (rounds, cronômetro, pontuação e resultado) estão implementados.
-> Progresso persistente/save, seleção de personagem, gamepad, áudio, validação em celular físico, licenças de assets e publicação no Render ainda estão pendentes.
+> **Status:** protótipo jogável (alpha), atualizado em **2026-11-30**.
+> Combate, defesa, IA, movimentação, animação dos personagens, controles touch/teclado, modos Jogador vs CPU / CPU vs CPU, a campanha de 5 fases (rounds, cronômetro, pontuação e resultado) e **cenário + música por fase via transferência de arquivos** estão implementados.
+> Progresso persistente/save, seleção de personagem, gamepad, sons de efeito (SFX), validação em celular físico, licenças de assets e publicação no Render ainda estão pendentes.
 
 ## Estado atual
 
@@ -15,23 +15,26 @@ Jogo de luta tradicional em visão lateral, concebido sob a abordagem **Mobile F
 - Combate com quatro golpes: leve, médio, forte e chute, com startup, active e recovery.
 - Defesa direcional em pé e agachado, com chip apenas no forte, blockstun, empurrão e efeito visual.
 - Esquiva por pulo com direção travada no impulso (sem controle no ar), atravessar o oponente, knockback com atrito e hitstun.
+- Buffer de entrada de 0,1 s para ataque e pulo (pressão no fim de recuperação/stun não se perde) e debounce de agachar/levantar.
+- Estrutura dos golpes intermediários **WS** (levantando) e **iWS** (agachado), pronta para receber as spritesheets; a CPU escolhe pools por postura e pune quem levanta.
 - IA com cinco perfis (três no menu; `elite`/`lendario` na campanha), reação com atraso, aproximação, corrida, esquiva, **bloqueio clássico** (segura o recuo e agacha contra chute) e punição.
 - Modos **Jogador vs CPU** (`pvc`), **CPU vs CPU** (`cvc`) e **Campanha · 5 fases**.
 - Menu inicial com chips das 5 fases, seleção de dificuldade, tela cheia e aviso de rotação.
 - Controles touch multi-touch por `pointerId` e teclado unificado pelo `InputManager`.
 - HUD com barras de vida e status; na campanha, fase/round, cronômetro, pontuação e overlay de resultado; botão de reinício.
 - Campanha de 5 fases escalonadas (vida, paleta, escala e IA crescem), melhor de 3 rounds, bônus de fase e perfis de IA `elite`/`lendario`.
-- Arte real do Plasmo (Player 01) e da Sable (adversária da fase 3), carregada por estado, com kits de personagem em `roster.js`.
+- Arte real do Plasmo (Player 01), da Sable (adversária da fase 3) e do Plantsfleshx (adversário de médio alcance da fase 4), carregada por estado, com kits de personagem em `roster.js`; Sable e Plantsfleshx usam as spritesheets nativas importadas como estão, com célula e pivô por estado. A arte do Plantsfleshx olha nativamente para a esquerda (`meta.artFacing = -1`), então o sprite encara o oponente nas duas posições.
 - Overlay de debug (`?debug=1`) e pré-seleção de dificuldade (`?diff=`).
-- 137 checks automatizados em 15 arquivos, 33 suítes (`npm test`).
+- **Cenário e música por fase:** transferência de arquivos por fase da campanha (e pelo oponente correspondente na partida rápida) — envio pela interface (salvo no navegador) ou pasta `public/assets/phases/<fase>/`; sem arquivo, a fase mantém o cenário procedural e o silêncio. Detalhes em [Cenário e música por fase](#cenário-e-música-por-fase).
+- 197 checks automatizados em 18 arquivos, 46 suítes (`npm test`).
 
 ### Ainda não implementado
 
 - Progresso persistente da campanha (save), seleção de personagem e desbloqueios.
 - Gamepad.
-- Áudio, volume e mute.
+- Sons de efeito (SFX); a música por fase com botão **SOM** já existe.
 - Pausa explícita ao trocar de aba/perder foco.
-- Arena com arte final.
+- Arena com arte final própria (o cenário por fase já pode ser transferido).
 - Validação em aparelho Android/iOS físico.
 - Publicação no Render e URL pública.
 - Licença do código e registro de origem/licença dos assets.
@@ -133,7 +136,7 @@ O `preview` serve a build para verificação local; ele não substitui um servid
 npm test
 ```
 
-Estado atual: **15 arquivos de teste, 33 suítes e 137 checks aprovados**.
+Estado atual: **18 arquivos de teste, 46 suítes e 197 checks aprovados**.
 
 ## Controles
 
@@ -182,6 +185,22 @@ O mapeamento fica em `src/config/controls.js`. É possível manter uma direção
 | `?diff=dificil` | Pré-seleciona a dificuldade difícil. |
 | `?debug=1` | Mostra hurtbox, hitbox, posição, vida, knockback, estado/frame e estado da IA. |
 
+## Cenário e música por fase
+
+Cada fase da campanha pode receber **um cenário (imagem) e uma música**, transferidos de duas formas — a leitura é a mesma, com precedência **envio da interface > pasta > padrão**:
+
+1. **Interface:** no menu, **CENÁRIO E MÚSICA DAS FASES** → envie um arquivo por campo (botão ou arrastar para o quadro). O arquivo fica salvo no navegador (IndexedDB) e **sobrepõe a pasta**; **REMOVER** volta ao arquivo da pasta ou ao padrão.
+2. **Pasta versionada:** copie para `public/assets/phases/<fase>/` com os nomes `stage.png` e `music.mp3` (aceitos também `.jpg`/`.jpeg`/`.webp` e `.ogg`/`.m4a`/`.wav`). Veja `public/assets/phases/LEIA-ME.txt`.
+
+Sem arquivo, a fase mantém o **cenário procedural** e o **silêncio** (comportamento padrão, sem mudança de balanceamento).
+
+- **Onde vale:** campanha (fase própria) e partida rápida contra o oponente que tem fase correspondente (`?enemy=sable` → fase `sable`, `?enemy=plantsfleshx` → fase `plantsfleshx`); sem correspondência, padrão.
+- **Cenário:** imagem em landscape (ideal 1920 × 1080 ou 960 × 540), cobre a arena 960 × 540 sem deformar (cover, centralizada); a linha do chão continua em `y = 420`.
+- **Música:** toca em loop durante a fase, pausa ao abrir o menu e retoma ao fechar (sem reiniciar a faixa). O botão **SOM** no rodapé liga/desliga e persiste a escolha.
+- **Validação:** imagem × áudio é conferida por MIME **ou** extensão (Windows pode enviar `type` vazio); arquivo inválido mostra erro em pt-BR e nada é salvo.
+
+Quem faz o quê: `src/assets/PhaseAssets.js` (carrega/guarda/informa origem), `src/assets/PhaseMusic.js` (loop/pausa/mudo), `src/ui/PhaseAssetsPanel.js` (painel de envio), `Game.setPhaseAssets`/`refreshPhaseAssets` (aplica na fase em uso) e `CanvasRenderer.drawStage` (desenho cover).
+
 ## Estrutura de diretórios
 
 ```text
@@ -191,18 +210,27 @@ Universe_Showdown/
 ├── package-lock.json
 ├── public/
 │   └── assets/
-│       └── characters/
-│           ├── knight/          # knight.json (template; sem PNG)
-│           └── plasmo/          # PNG + JSON por estado
+│       ├── characters/
+│       │   ├── knight/          # knight.json (template; sem PNG)
+│       │   ├── plasmo/          # PNG + JSON por estado
+│       │   ├── sable/           # folhas nativas por estado (sem edição)
+│       │   └── plantsfleshx/     # folhas nativas por movimento (sem edição)
+│       └── phases/              # cenário/música por fase (LEIA-ME.txt)
 ├── scripts/
 │   ├── convert-texturepacker.mjs
 │   ├── extract-plasmo.ps1
+│   ├── import-sable.ps1
+│   ├── import-plantsfleshx.ps1
 │   └── measure-anchors.ps1
 ├── src/
 │   ├── main.js
+│   ├── assets/
+│   │   ├── PhaseAssets.js       # envio/pasta/precedência dos assets de fase
+│   │   └── PhaseMusic.js        # loop, pausa no menu, mudo persistente
 │   ├── config/
 │   │   ├── game.js
-│   │   └── controls.js
+│   │   ├── controls.js
+│   │   └── match.js             # fases da campanha (PHASES)
 │   ├── core/
 │   │   ├── GameLoop.js
 │   │   ├── InputManager.js
@@ -211,12 +239,16 @@ Universe_Showdown/
 │   │   └── Fighter.js
 │   ├── game/
 │   │   ├── Game.js
+│   │   ├── MatchManager.js
 │   │   └── physics.js
 │   ├── ai/
 │   │   └── CPUController.js
 │   ├── characters/
 │   │   ├── animations.js
 │   │   ├── Plasmo.js
+│   │   ├── Sable.js
+│   │   ├── Plantsfleshx.js
+│   │   ├── roster.js
 │   │   └── PlaceholderAtlas.js
 │   ├── rendering/
 │   │   ├── CanvasRenderer.js
@@ -224,7 +256,8 @@ Universe_Showdown/
 │   ├── ui/
 │   │   ├── HUD.js
 │   │   ├── TouchControls.js
-│   │   └── FullscreenToggle.js
+│   │   ├── FullscreenToggle.js
+│   │   └── PhaseAssetsPanel.js
 │   └── styles/
 │       └── main.css
 ├── tests/
@@ -243,7 +276,7 @@ Universe_Showdown/
 - A defesa é direcional: segurar o recuo. A postura define o que é bloqueado.
 - A IA emite ações no mesmo formato do teclado/touch; o `Fighter` não sabe quem está controlando.
 - A simulação roda em passo fixo; a animação avança no mesmo passo, não no `requestAnimationFrame`.
-- Plasmo e Sable usam uma atlas PNG por estado, com âncoras por frame; o oponente sem kit usa uma atlas procedural placeholder.
+- Plasmo, Sable e Plantsfleshx usam uma atlas PNG por estado, com âncoras por frame/estado; o oponente sem kit usa uma atlas procedural placeholder. O Plantsfleshx aplica `PLANT_ATTACKS`, que mantém dano/timing e amplia só o alcance (lutador de médio alcance).
 - O HUD é DOM; o Canvas desenha arena, lutadores e efeitos.
 
 Fontes de verdade:
@@ -255,7 +288,8 @@ Fontes de verdade:
 | Separação de corpos e face | `src/game/physics.js` |
 | IA | `src/ai/CPUController.js` |
 | Controles | `src/config/controls.js` + `src/core/InputManager.js` |
-| Animação | `src/characters/Plasmo.js`, `Sable.js`, `roster.js`, `animations.js`, `SpriteAnimator.js` |
+| Animação | `src/characters/Plasmo.js`, `Sable.js`, `Plantsfleshx.js`, `roster.js`, `animations.js`, `SpriteAnimator.js` |
+| Cenário/música por fase | `src/assets/PhaseAssets.js`, `src/assets/PhaseMusic.js`, `src/ui/PhaseAssetsPanel.js` |
 | Assets | `ASSETS-ATLAS.md` |
 | Regressão | `tests/*.test.mjs` |
 
@@ -273,7 +307,8 @@ Antes de considerar o MVP pronto, verificar:
 - [x] Barra de vida e status `READY`/`ROUND END` atualizam.
 - [ ] Cronômetro, rounds, placar e resultado.
 - [ ] Gamepad.
-- [ ] Áudio.
+- [x] Música por fase (loop, pausa no menu, mudo persistente) e cenário por fase.
+- [ ] Sons de efeito (SFX).
 - [ ] Mobile aceita dois ou mais toques simultâneos em aparelho físico, sem botões presos após cancelamento ou troca de aba.
 - [ ] Alvos de toque são confortáveis e respeitam recortes/áreas seguras em aparelho real.
 - [ ] Em retrato, a orientação para girar o aparelho é clara durante a luta.
@@ -311,10 +346,9 @@ Somente quando forem implementados recursos que precisam de estado compartilhado
 ## Limitações conhecidas
 
 - Sem save/progressão persistente da campanha, seleção de personagem ou desbloqueios.
-- Sem gamepad.
-- Sem áudio.
+- Sem gamepad e sem sons de efeito (SFX); a música por fase existe (botão **SOM** no rodapé).
 - Sem pausa explícita ao ocultar a aba.
-- Oponente e cenário ainda provisórios.
+- Oponente ainda provisório; o cenário é procedural por padrão e pode ser transferido por fase.
 - Validação mobile física pendente.
 - Origem/licença dos sprites do Plasmo não registrada.
 - Código sem arquivo `LICENSE`.

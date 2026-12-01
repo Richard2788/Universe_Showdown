@@ -4,6 +4,7 @@ import { PHASES, formatScore } from './config/match.js';
 import { KEY_MAP, DIFFICULTY_SHORTCUTS, MENU_SHORTCUT } from './config/controls.js';
 import { TouchControls } from './ui/TouchControls.js';
 import { FullscreenToggle } from './ui/FullscreenToggle.js';
+import { PhaseAssetsPanel } from './ui/PhaseAssetsPanel.js';
 
 // Captura de erros globais para depuração no celular
 window.onerror = (msg, url, line, col, error) => {
@@ -61,9 +62,49 @@ diffButtons.forEach((button) => {
 const phasesBox = document.querySelector('#menu-phases');
 if (phasesBox) {
   phasesBox.innerHTML = PHASES.map((phase, i) => (
-    `<span${i === PHASES.length - 1 ? ' class="is-boss"' : ''}><b>${i + 1} · ${phase.name}</b>${phase.title}</span>`
+    `<span${i === PHASES.length - 1 ? ' class="is-boss"' : ''}><b>${i + 1} · ${phase.short ?? phase.name}</b>${phase.title}</span>`
   )).join('');
 }
+
+// ── Cenário e música por fase (transferência de arquivos) ──
+// Painel de envio (IndexedDB) + leitura da pasta public/assets/phases/<fase>/.
+const assetsOverlay = document.querySelector('#assets-overlay');
+const assetsPanel = new PhaseAssetsPanel(document.querySelector('#assets-list'), game.phaseAssets, {
+  onChange: (phaseId) => game.refreshPhaseAssets(phaseId).catch((error) => {
+    console.warn('[Universe Showdown] recarga dos assets da fase falhou:', error);
+  }),
+});
+assetsPanel.mount();
+
+function openAssets() {
+  assetsOverlay.classList.add('is-open');
+  assetsPanel.refresh().catch(() => {});
+}
+
+function closeAssets() {
+  assetsOverlay.classList.remove('is-open');
+  assetsPanel.stopPreview();
+}
+
+document.querySelector('#open-assets').addEventListener('click', openAssets);
+document.querySelector('#assets-close').addEventListener('click', closeAssets);
+document.querySelector('#assets-close-bottom').addEventListener('click', closeAssets);
+
+// ── Botão SOM: muda o mudo da música de fase e sincroniza o ícone ──
+const muteButton = document.querySelector('#mute');
+
+function syncMuteUI() {
+  const muted = game.music.muted;
+  muteButton.dataset.muted = String(muted);
+  muteButton.setAttribute('aria-pressed', String(muted));
+  muteButton.setAttribute('aria-label', muted ? 'Ativar música da fase' : 'Desativar música da fase');
+}
+
+muteButton.addEventListener('click', () => {
+  game.music.toggleMuted();
+  syncMuteUI();
+});
+syncMuteUI();
 
 // ── Tela de resultado da fase/campanha ──
 const resultOverlay = document.querySelector('#result-overlay');

@@ -126,6 +126,10 @@ O formato continua compatível com JSON e com o template `public/assets/characte
 | `loop` | Reinicia ao terminar (só idle/walk/run/crouch; `block` é one-shot, `loop: false`). |
 | `activeFrom`, `activeTo` | Índices de frames ativos (contato visual). |
 | `frameAnchors` | Pivô horizontal **por frame** (px dentro da célula). |
+| `anchorX` | Pivô horizontal constante do estado (usado por Sable/Plantsfleshx). |
+| `groundOffset` | Margem vazia abaixo dos pés (px da fonte); desloca o desenho para baixo até o chão. |
+| `frameOffsetsY` | Deslocamento vertical **por frame** (px da fonte); usado no pulo da Sable para cancelar a elevação desenhada. |
+| `meta.artFacing` | Para que lado a **arte nativa** olha (`1` = direita, padrão; `-1` = esquerda, Plantsfleshx). O desenho multiplica `face` por esse valor. |
 
 ## 4. Inventário atual das atlases
 
@@ -133,7 +137,7 @@ O formato continua compatível com JSON e com o template `public/assets/characte
 
 Fonte de verdade: `src/characters/Plasmo.js`. Dimensões conferidas nos PNGs em `public/assets/characters/plasmo/`.
 
-`meta` padrão: célula **192 × 192**, `pivotX = 96`, `pivotY = 192`.
+`meta` guarda apenas defaults; cada estado declara a própria célula (ver tabela).
 
 | Estado | Arquivo | Imagem | Célula | Frames | Timing | Loop | Ativo |
 |---|---|---|---:|---:|---|---|---|
@@ -158,35 +162,72 @@ Observações:
 
 ### 4.2 Sable
 
-Fonte de verdade: `src/characters/Sable.js`. PNGs em `public/assets/characters/sable/`, gerados por `scripts/extract-sable.ps1` a partir das spritesheets com fundo transparente do autor (pasta externa, `meta.json` por folha — ver CREDITS.md para a origem).
+Fonte de verdade: `src/characters/Sable.js`. PNGs em `public/assets/characters/sable/`, importados **como estão** por `scripts/import-sable.ps1` a partir das spritesheets transparentes do autor (uma folha por estado + `meta.json`; ver CREDITS.md).
 
-`meta` padrão: célula **192 × 192**, `pivotX = 96`, `pivotY = 192` (todos os estados).
+A arte **não é recortada nem reescalada** no import. Cada estado declara a própria célula: `frameWidth` × `frameHeight`, `columns` e `anchorX` (pivô do corpo em px da fonte). O `meta` guarda apenas os defaults do idle; nenhuma célula é compartilhada entre estados de tamanhos diferentes.
 
-| Estado | Arquivo | Frames | Timing | Loop | Ativo |
-|---|---|---:|---|---|---|
-| `idle` | `idle.png` | 6 | 8 fps | Sim | — |
-| `walk` | `walk.png` | 7 | 10 fps | Sim | — |
-| `run` | `run.png` | 5 | 14 fps | Sim | — |
-| `jump` | `jump.png` | 5 | `frameTime = 0,2` | Não | — |
-| `crouch` | `crouch.png` | 3 | 8 fps | Não | — |
-| `block` | `block.png` | 4 | 6 fps | Não | — |
-| `hit` | `hit.png` | 6 | 20 fps | Não | — |
-| `lightAttack` | `lightAttack.png` | 2 | `frameTime = 0,14` | Não | 1–1 |
-| `mediumAttack` | `mediumAttack.png` | 4 | `frameTime = 0,12` | Não | 2–2 |
-| `heavyAttack` | `heavyAttack.png` | 4 | `frameTime = 0,18` | Não | 1–2 |
-| `kick` | `heavyAttack.png` | 4 | `frameTime = 0,13` | Não | 1–2 |
+| Estado | Arquivo | Célula | Frames | `anchorX` | Timing | Loop | Ativo |
+|---|---|---:|---:|---:|---|---|---|
+| `idle` | `idle.png` | 88 × 176 | 6 | 41 | 8 fps | Sim | — |
+| `walk` | `walk.png` | 100 × 172 | 7 | 48,6 | 10 fps | Sim | — |
+| `run` | `run.png` | 142 × 157 | 5 | 72 | 14 fps | Sim | — |
+| `jump` | `jump.png` | 102 × 184 | 5 | 50 | `frameTime = 0,2` | Não | — |
+| `crouch` | `crouch.png` | 80 × 99 | 3 | 35 | 8 fps | Não | — |
+| `block` | `block.png` | 149 × 198 | 4 | 68,6 | 6 fps | Não | — |
+| `hit` | `hit.png` | 154 × 183 | 6 | 70 | 20 fps | Não | — |
+| `lightAttack` | `lightAttack.png` | 127 × 145 | 2 | 54 | `frameTime = 0,14` | Não | 1–1 |
+| `mediumAttack` | `mediumAttack.png` | 202 × 194 | 4 | 64,5 | `frameTime = 0,12` | Não | 2–2 |
+| `heavyAttack` | `heavyAttack.png` | 203 × 206 | 4 | 66 | `frameTime = 0,18` | Não | 1–2 |
+| `kick` | `heavyAttack.png` | 203 × 206 | 4 | 66 | `frameTime = 0,13` | Não | 1–2 |
+| `rise` | `rise.png` | 82 × 162 | 3 | 39,6 | `frameTime = 0,05` | Não | (não pedido) |
+| `walkBack` | `walkBack.png` | 121 × 146 | 4 | 47 | 8 fps | Sim | (não pedido) |
 
 Observações:
 
-- **Escala de paridade:** o extrator mede a altura de conteúdo do `idle` (168 px na fonte) e aplica a escala global `96 / 168 ≈ 0,5714` em TODOS os estados — mesma proporção relativa entre poses do Plasmo (agachar continua mais baixo que estar em pé) e conteúdo de pé = 96 px ⇒ `renderScale: 1`.
-- Cada frame é recortado pelo bounding box dos pixels visíveis (`A > 20`), centralizado na horizontal e com os **pés na base da célula**; o arco do pulo vem da física, não da arte.
-- `kick` **não tem arte própria na fonte**: reutiliza `heavyAttack.png` (cena agachada, coerente com o chute baixo) — substituição explícita em `Sable.js`, como `run → walk` no Plasmo. Não existe `kick.png` nesta pasta.
-- Folhas da fonte sem estado no runtime: `caminhando_tras` (andar para trás usa o `walk` espelhado) e `levantando` (levantar usa o `idle`) — parity com o Plasmo, que também não tem estados próprios.
+- **Escala:** a arte é usada no tamanho nativo; o desenho aplica `SABLE_SPRITE_SCALE = 96 / 168 ≈ 0,5714` (`spriteScale` no kit) para o conteúdo de pé ficar em ~96 px, como o Plasmo. `renderScale` continua `1`, então sombra, hurtbox, rótulo e efeitos não encolhem junto.
+- **Pivô:** `anchorX` é o eixo do corpo (pés/tronco plantados), constante por estado — o corpo não desliza entre frames. Em células largas por causa do golpe (ex.: `mediumAttack`, 202 px), o corpo fica à esquerda do centro (64,5), e não no meio da célula; no impacto do forte a arte já desenha o avanço do corpo para a frente.
+- **Chão:** a base da célula é a linha do chão. No `jump`, a folha desenha o corpo subindo dentro da célula; `frameOffsetsY` (margem vazia abaixo dos pés medida por projeção alfa: `[0, 26, 61, 22, 0]`) desce cada frame por esse valor, então os pés seguem **só** o `f.y` da física e a elevação desenhada não é somada. A pose (pernas recolhidas no ápice) continua a da arte.
+- `kick` **não tem arte própria na fonte**: reutiliza `heavyAttack.png` (a fonte não tem chute) — substituição explícita em `Sable.js`, como `run → walk` no Plasmo. Não existe `kick.png` nesta pasta.
+- `rise` (3 poses de levantar) e `walkBack` (4 poses de andar para trás) foram importados e estão prontos, mas o `Fighter` ainda não pede esses estados: levantar usa a janela WS + idle e andar para trás usa `walk` espelhado.
 - `jump`: 4 frames no ar (4 × 0,2 = 0,8 s = voo medido da física com impulso `vy = 620`) + frame de pouso segurado no chão pelo `landingTimer` (`SABLE_JUMP_ANIM`, `airFrames: 4`). O ápice físico (0,413 s) cai no frame 2.
 - `block`: 4 frames com a guarda já formada no frame 0 e a aura crescendo até o escudo completo. `SABLE_BLOCK_ANIM = { frames: 4, frameTime: 1/3 }` — **mesma duração total** do kit padrão (8 × 1/6 s) para o tempo de recuperação de bloqueio não mudar.
 - `crouch` desce uma vez e trava na pose mais funda (`loop: false`); a folha progride de em pé-parcial → fundo, então em loop ficaria "pulsando".
 - `hit` tem 6 frames em 0,3 s (fps 20) = mesma duração de hitstun do Plasmo.
 - `hurtbox.height` (105) só posiciona rótulo/debug; o combate usa `halfWidth` (42).
+
+### 4.3 Plantsfleshx
+
+Fonte de verdade: `src/characters/Plantsfleshx.js`. PNGs em `public/assets/characters/plantsfleshx/`, importados **como estão** por `scripts/import-plantsfleshx.ps1` a partir da pasta externa `plantshx_nobg` (uma folha transparente por movimento, **sem** `meta.json`; ver CREDITS.md).
+
+A fonte não declara a grade: colunas, linhas e células foram medidas por projeção alfa e são declaradas por estado junto com `anchorX` (eixo do corpo) e `groundOffset` (margem vazia abaixo dos pés). Nenhuma célula é compartilhada entre folhas de tamanhos diferentes.
+
+| Estado | Arquivo | Célula | Grade | Frames | `anchorX` | `groundOffset` | Timing | Loop | Ativo |
+|---|---|---:|---:|---:|---:|---:|---|---|---|
+| `idle` | `walk.png` | 482,67 × 362 | 3 × 3 | 1 | 264,3 | 19 | 4 fps | Sim | — |
+| `walk` | `walk.png` | 482,67 × 362 | 3 × 3 | 9 | 264,3 | 19 | 10 fps | Sim | — |
+| `run` | `walk.png` | 482,67 × 362 | 3 × 3 | 9 | 264,3 | 19 | 14 fps | Sim | — |
+| `jump` | `jump.png` | 384 × 341,33 | 4 × 3 | 12 | 250 | 11 | `frameTime = 0,103` | Não | — |
+| `crouch` | `crouch.png` | 512 × 512 | 3 × 2 | 6 | 287 | 54 | 8 fps | Não | — |
+| `block` | `block.png` | 307,2 × 512 | 5 × 2 | 10 | 181,5 | 54 | `frameTime = 2/15` | Não | — |
+| `hit` | `hit.png` | 512 × 341,33 | 3 × 3 | 9 | 280,2 | 6 | 30 fps | Não | — |
+| `lightAttack` | `lightAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 234 | 25 | `frameTime = 0,28/12` | Não | 6–9 |
+| `mediumAttack` | `mediumAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 229 | 32 | `frameTime = 0,48/12` | Não | 6–8 |
+| `heavyAttack` | `heavyAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 235,2 | 24 | `frameTime = 0,72/12` | Não | 5–8 |
+| `kick` | `mediumAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 229 | 32 | `frameTime = 0,52/12` | Não | 3–8 |
+
+Observações:
+
+- **Escala:** a arte é usada no tamanho nativo; `PLANT_SPRITE_SCALE = 113 / (343 × 1,1) ≈ 0,2995` (`spriteScale` no kit) deixa o conteúdo de pé em ~113 px no mundo — um pouco maior que a Sable (105) e menor que o chefe. `renderScale = 1,1` fica só para sombra/rótulo.
+- **Pivô:** `anchorX` é a mediana do centro dos pés nas poses do estado. Células largas por causa do golpe mantêm o corpo à esquerda do centro (ex.: `mediumAttack`, 384 px de célula, corpo em 229).
+- **Orientação:** as folhas nativas olham para a **esquerda** — o oposto do Plasmo e da Sable, que olham para a direita. `PLANT_DATA.meta.artFacing = -1` declara isso e o `SpriteAnimator` multiplica `face` pelo valor: com o oponente à direita (`face = -1`) a arte é desenhada como está (olhando para a esquerda); com o oponente à esquerda (`face = 1`) ela é espelhada. Sem esse ajuste o lutador ficava de costas para o adversário.
+- **Chão:** a fonte tem margem vazia abaixo dos pés, variável por folha. `groundOffset` (px da fonte) desloca o desenho para baixo no `SpriteAnimator.draw` (`-sh + groundOffset`), então os pés caem na linha do chão em vez de flutuarem. O valor é a mediana da margem; pequenas diferenças entre frames ficam abaixo de ~1 px no mundo.
+- `idle` usa o **primeiro frame do walk** (pose neutra) — a fonte não tem folha parada. `run` reutiliza o walk a 14 fps. `kick` reutiliza a arte do `mediumAttack` com o timing do chute de `ATTACKS`; não existe `kick.png`.
+- **Médio alcance:** `PLANT_ATTACKS` mantém dano, duração, janela ativa, altura, blockstun, chip e knockback de `ATTACKS`, ampliando **somente** o `reach` (leve 96, médio 118, forte 132, chute 104). O contrapeso é a hurtbox mais larga (meia-largura 52).
+- `jump`: 8 frames no ar a 0,103 s = 0,824 s (voo medido da física ≈ 0,827 s) + 4 frames de pouso (`PLANT_JUMP_ANIM`, `airFrames: 8`).
+- `block`: 10 frames a 2/15 s = 1,333 s — **mesma duração total** do kit padrão (8 × 1/6 s), sem vantagem de recuperação.
+- `hit`: 9 frames a 30 fps = 0,3 s de hitstun.
+- `crouch` trava na pose mais funda (`loop: false`).
+- `hurtbox.height` (125) só posiciona rótulo/debug; o combate usa `halfWidth` (52).
 
 ## 5. Âncora por frame (`frameAnchors`)
 
@@ -199,18 +240,20 @@ frameAnchors[i] → anchorX (estado) → pivotX (meta)
 Como o `scale(face, 1)` do renderer gira em torno desse ponto, o corpo permanece no mesmo eixo do lutador ao trocar de face — só braços e pernas trocam de lado. Sem isso, o sprite “pula” lateralmente ao virar.
 
 - Placeholder (grade 96 × 96, corpo centrado): `pivotX = 48` já é a âncora.
-- Plasmo e Sable: cada estado tem `frameAnchors` medido frame a frame como a média horizontal dos pixels visíveis (`A > 20`). Na Sable a medição sai direto do `extract-sable.ps1` (imprime os arrays na saída); no Plasmo, pelo `measure-anchors.ps1`.
-- O pulo é o caso mais crítico: o centro de massa varia dezenas de pixels entre poses. Na Sable, o `mediumAttack` também varia (~25 px no frame estendido) — sem âncora por frame, o corpo deslizaria durante o golpe.
+- Plasmo: cada estado tem `frameAnchors` medido frame a frame como a média horizontal dos pixels visíveis (`A > 20`), porque o corpo muda de posição entre poses (pulo, golpes).
+- Sable: cada estado declara um `anchorX` CONSTANTE — o eixo do corpo (pés/tronco plantados) em px da fonte. A célula pode ser larga por causa do golpe (ex.: `mediumAttack` 202 px), então o pivô não é o centro da célula; usar a âncora do corpo mantém o lutador no eixo ao virar e evita deslizar entre frames.
+- Plantsfleshx: mesma ideia da Sable (`anchorX` constante = mediana dos pés), mais `groundOffset` quando a célula tem margem vazia embaixo. O pulo do Plasmo é o caso mais crítico de âncora por frame; nos kits importados o pivô constante já acompanha o corpo porque as folhas foram desenhadas com o mesmo eixo.
 - Regenerar após trocar os PNGs:
 
   ```powershell
-  powershell -File scripts/measure-anchors.ps1                      # Plasmo (mapa fixo)
-  powershell -File scripts/measure-anchors.ps1 -Src <pasta> -CellWidth 192   # Sable/Outro
+  powershell -File scripts/measure-anchors.ps1   # Plasmo (mapa fixo, imprime frameAnchors)
+  powershell -File scripts/import-sable.ps1      # Sable (copia as folhas como estão)
+  powershell -File scripts/import-plantsfleshx.ps1 # Plantsfleshx (copia as folhas como estão)
   ```
 
-  Copie os arrays `anchorX`/`frameAnchors` gerados para `src/characters/Plasmo.js` ou `src/characters/Sable.js`.
+  No Plasmo, copie os arrays `frameAnchors` para `src/characters/Plasmo.js`. Na Sable e no Plantsfleshx, ajuste `anchorX`/`groundOffset` por estado nos arquivos de dados (o import não mede nem altera pixels).
 
-O teste `tests/mirror.test.mjs` confere que todo estado (Plasmo e Sable) tem `frameAnchors.length === frames`, que cada âncora está dentro da célula e que `run` reutiliza as âncoras de `walk` no Plasmo.
+O teste `tests/mirror.test.mjs` confere que todo estado do Plasmo tem `frameAnchors.length === frames` e que todo estado da Sable declara um `anchorX` dentro da própria célula; `tests/plantsfleshx.test.mjs` faz o mesmo para o Plantsfleshx e valida o `groundOffset`. `run` reutiliza as âncoras de `walk` no Plasmo.
 
 ## 6. Sincronia com a hitbox
 
@@ -221,7 +264,7 @@ activeFrom = floor(activeStart / frameTime)     frame em que a janela começa
 activeTo   = ceil(activeEnd   / frameTime) - 1  último frame com tempo > activeStart
 ```
 
-`activeEnd` é o FIM da janela: se ele cai exatamente no início de um frame (ex.: chute, 0,39 s = início do frame 3), esse frame **não** é ativo — por isso o `ceil(…) - 1`. O `ε = 1e-9` nas bordas absorve erro de ponto flutuante (`0,39 / 0,13 = 3,0000…1`). Com `frameTime = duração / frames`, a fórmula é equivalente a `(activeStart / duration) × frames` e reproduz **todos** os valores do Plasmo e da Sable — contrato verificado em `tests/sable.test.mjs`.
+`activeEnd` é o FIM da janela: se ele cai exatamente no início de um frame (ex.: chute, 0,39 s = início do frame 3), esse frame **não** é ativo — por isso o `ceil(…) - 1`. O `ε = 1e-9` nas bordas absorve erro de ponto flutuante (`0,39 / 0,13 = 3,0000…1`). Com `frameTime = duração / frames`, a fórmula é equivalente a `(activeStart / duration) × frames` e reproduz **todos** os valores do Plasmo, da Sable e do Plantsfleshx — contrato verificado em `tests/sable.test.mjs` e `tests/plantsfleshx.test.mjs`.
 
 Mapeamento atual (Plasmo):
 
@@ -234,7 +277,25 @@ Mapeamento atual (Plasmo):
 
 Sable (mesmos tempos de `ATTACKS`, menos frames por golpe): leve 1–1 (2 f × 0,14), médio 2–2 (4 f × 0,12), forte 1–2 (4 f × 0,18) e chute 1–2 (4 f × 0,13, arte do forte).
 
-Quando o golpe for reajustado no combate, recalcular os índices aqui e em `Plasmo.js`/`Sable.js`. O critério de aceite é: **o frame de contato visual coincide com a janela em que a hitbox causa dano**.
+Plantsfleshx (12 frames por golpe, `frameTime = duração/12`, `PLANT_ATTACKS` só muda o `reach`): leve 6–9, médio 6–8, forte 5–8 e chute 3–8 (arte do médio).
+
+Quando o golpe for reajustado no combate, recalcular os índices aqui e em `Plasmo.js`/`Sable.js`/`Plantsfleshx.js`. O critério de aceite é: **o frame de contato visual coincide com a janela em que a hitbox causa dano**.
+
+### 6.1 Postura, WS e iWS (estrutura)
+
+O `Fighter` tem uma máquina de postura com debounce e a estrutura dos golpes intermediários entre agachar e levantar (`src/fighters/Fighter.js`):
+
+| Constante | Valor | Papel |
+|---|---:|---|
+| `CROUCH_DEBOUNCE` | 0,06 s | postura mínima agachada após soltar — o agachar em si é imediato |
+| `STAND_TIME` | 0,15 s | janela "levantando" (WS) aberta depois do debounce |
+| `ATTACK_BUFFER` | 0,1 s | buffer de ataque (e pulo) por borda de subida, sem auto-repeat |
+
+- `classifyAttack()` devolve `'iws'` (agachado), `'ws'` (levantando) ou `null` (em pé); `isRising()` expõe a janela de subida.
+- `WS_ATTACKS` / `IWS_ATTACKS` mapeiam o nome base do golpe para `{ data?, state? }`: `data` sobrescreve `ATTACKS[nome]` (timings/alcance próprios) e `state` aponta para a atlas futura (`wsLightAttack`…). **Vazios hoje** ⇒ o golpe usa os dados e o estado base, sem mudança de balanceamento.
+- Sprites: quando as folhas WS/iWS existirem, o estado entra em `Sable.js`/`Plasmo.js` com o nome declarado em `state` e a extração segue o pipeline da §8.
+
+**CPU e postura.** `CPUController.attackPool()` consulta a postura do próprio lutador a cada decisão: `profile.iws` quando agachado, `profile.ws` quando levantando e `profile.allowedAttacks` em pé (os dois primeiros são opcionais; ausência = fallback). Perfis com `punish` também tratam a janela de subida como abertura: `RISE_PUNISH_ORDER` (`kick` → leve → médio → forte) entra antes de a postura fechar e o estado aparece no debug como `punish-rise:<golpe>`. A ordem padrão de punição de hitstun/recuperação continua `ATTACK_ORDER` (mais forte possível).
 
 ## 7. Pipeline de desenho (runtime)
 
@@ -248,12 +309,14 @@ CanvasRenderer.render()
  ├─ animator.getFrameRect()  → (sx, sy, sw, sh) da célula atual
  └─ animator.draw(ctx, x, groundY, face, scale)
       translate(x, groundY) → scale(face × scale, scale) →
-      drawImage(image, sx, sy, sw, sh, -anchorX, -sh, sw, sh)
+      drawImage(image, sx, sy, sw, sh, -anchorX, -sh + groundOffset + frameOffsetsY, sw, sh)
 ```
 
 Pontos-chave:
 
 - A animação avança **na simulação**, não no `requestAnimationFrame`; o frame nunca fica atrelado à taxa de renderização.
+- `groundOffset` (opcional, px da fonte) desloca o desenho para baixo quando a folha tem margem vazia abaixo dos pés; sem ele a base da célula é a linha do chão.
+- `frameOffsetsY` (opcional, array por frame) faz o mesmo por frame — no pulo da Sable cancela a elevação desenhada (`[0, 26, 61, 22, 0]`) para os pés seguirem só o `f.y`.
 - Estados não-loop (`hit`, golpes, `jump`) congelam no último frame.
 - `animator.isActive()` indica que o frame atual é de contato; o renderer usa isso para a marca visual.
 - O renderer escolhe a imagem do estado atual (`stateImages.get(stateName)`) e cai para a atlas placeholder quando a arte daquele estado ainda não carregou.
@@ -279,17 +342,24 @@ Limitações do pipeline:
 - O script de extração assume JPEGs de origem e parâmetros de célula próprios; a atlas final é específica do Plasmo.
 - Não há automação em CI para regenerar ou validar as imagens.
 
-### Sable — `scripts/extract-sable.ps1`
+### Sable — `scripts/import-sable.ps1`
 
 1. Origem: spritesheets PNG com **fundo transparente** (uma folha por estado) + `meta.json` com `frames`/`frame_w`/`frame_h` — parâmetro `-Source` (a pasta é externa ao repositório; ver CREDITS.md).
-2. Valida a folha contra a `meta.json` (largura = `frames × frame_w`).
-3. Recorte por bounding box dos pixels visíveis (`A > 20`) — sem chroma key, o fundo já é transparente.
-4. Escala **global** `96 / altura_de_pé_do_idle` (0,5714 na fonte atual) aplicada a todos os estados, preservando as proporções entre poses.
-5. Centraliza na horizontal e posiciona com **pés na base** da célula de saída (192 × 192).
-6. Mede o centro de massa por frame na célula de saída e **imprime `frameAnchors`** para colar em `src/characters/Sable.js`.
-7. Remove `kick.png` órfão (o kick usa a arte do `heavyAttack`).
+2. Valida cada folha contra a `meta.json` (largura = `frames × frame_w`, altura = `frame_h`).
+3. **Copia a folha como está** para `public/assets/characters/sable/` com o nome do estado (`idle.png`, `walk.png`, …). Não há recorte, reescala nem edição de pixels.
+4. As células e o pivô de corpo (`anchorX`) são declarados por estado em `src/characters/Sable.js`; `SABLE_SPRITE_SCALE = 96 / altura_de_pé_do_idle` (0,5714) é aplicada no desenho pelo renderer.
+5. Remove `kick.png` órfão (o kick usa a arte do `heavyAttack`).
 
-Validação: `tests/sable.test.mjs` confere, para cada estado, que o PNG existe e que suas dimensões são `frames × 192` (lidas no IHDR, sem dependência externa).
+Validação: `tests/sable.test.mjs` confere, para cada estado, que o PNG existe, que suas dimensões batem com a folha nativa importada, que a célula declarada (`frames × frameWidth` por `frameHeight`) fecha e que o `anchorX` está dentro da célula.
+
+### Plantsfleshx — `scripts/import-plantsfleshx.ps1`
+
+1. Origem: spritesheets PNG com **fundo transparente**, uma por movimento, sem `meta.json` — parâmetro `-Source` (pasta externa `plantshx_nobg`; ver CREDITS.md).
+2. **Copia a folha como está** para `public/assets/characters/plantsfleshx/` com o nome do estado (`walk.png`, `block.png`, …). Não há recorte, reescala nem edição de pixels.
+3. A grade (colunas × linhas), as células, o pivô (`anchorX`) e a margem dos pés (`groundOffset`) são declarados por estado em `src/characters/Plantsfleshx.js`; `PLANT_SPRITE_SCALE` calibra o desenho para ~113 px.
+4. Remove `kick.png` órfão (o kick usa a arte do `mediumAttack`).
+
+Validação: `tests/plantsfleshx.test.mjs` confere que cada PNG existe, que a largura/altura batem com `columns × frameWidth` e `rows × frameHeight`, que `frames = columns × rows` (exceto o idle de 1 frame), que `anchorX`/`groundOffset` estão dentro da célula, que `PLANT_ATTACKS` só altera o `reach` e que os timings batem com a janela ativa.
 
 ## 9. Placeholder, fallback e arte real
 
@@ -304,7 +374,7 @@ Validação: `tests/sable.test.mjs` confere, para cada estado, que o PNG existe 
 1. Produzir as PNGs por estado, olhando para a direita e com pés na base da célula.
 2. Criar um arquivo de dados no formato de `src/characters/Plasmo.js` (ou um JSON compatível).
 3. Em `Game.setupAnimators()`, carregar as imagens com `loadAtlasImage()` e associar cada estado com `setImage(nome, imagem)`.
-4. Medir as âncoras por frame e preencher `frameAnchors`.
+4. Medir as âncoras por frame (`frameAnchors`) ou declarar um `anchorX` de corpo por estado (como a Sable e o Plantsfleshx); se a célula tiver margem abaixo dos pés, declarar `groundOffset`.
 5. Rodar `npm test` e validar o espelhamento e a sincronia das hitboxes.
 
 Nada muda em `SpriteAnimator` nem no renderer.
@@ -335,11 +405,21 @@ Convenção de nomes esperada: `<personagem>_<estado>_<índice>.png`, com frames
 src/characters/animations.js        dados da grade placeholder (formato JSON)
 src/characters/PlaceholderAtlas.js  atlas procedural (oponente/fallback)
 src/characters/Plasmo.js            dados da arte real do Plasmo
+src/characters/Sable.js             dados da arte real da Sable
+src/characters/Plantsfleshx.js       dados da arte real do Plantsfleshx (e PLANT_ATTACKS)
 src/rendering/SpriteAnimator.js     controle de frames, âncoras e drawImage
+src/assets/PhaseAssets.js           cenário/música por fase (carga/precedência)
+src/assets/PhaseMusic.js            loop, pausa no menu e mudo da música
+src/ui/PhaseAssetsPanel.js          painel de envio no menu
 public/assets/characters/knight/    knight.json (template; sem PNG)
 public/assets/characters/plasmo/    PNG + JSON por estado
+public/assets/characters/sable/     folhas nativas por estado (importadas)
+public/assets/characters/plantsfleshx/ folhas nativas por movimento (importadas)
+public/assets/phases/<fase>/        stage.png + music.mp3 (transferência; ver LEIA-ME.txt)
 scripts/convert-texturepacker.mjs   conversão cross-platform de atlas
 scripts/extract-plasmo.ps1          extração/normalização (Windows)
+scripts/import-sable.ps1            cópia byte a byte das folhas da Sable
+scripts/import-plantsfleshx.ps1      cópia byte a byte das folhas do Plantsfleshx
 scripts/measure-anchors.ps1         medição de âncoras (Windows)
 ```
 
@@ -352,3 +432,28 @@ Ao alterar qualquer sprite ou janela de golpe:
 3. Conferir a sincronia com `ATTACKS` em `Fighter.js`.
 4. Rodar `npm test` — em especial `tests/mirror.test.mjs`.
 5. Atualizar este documento e o inventário de `CREDITS.md` se a origem/licença mudar.
+
+## 14. Cenário e música por fase
+
+Os assets de fase **não são sprites** — são um cenário (imagem) e uma música por fase da campanha, transferidos pelo jogador ou versionados na pasta. Quem define a leitura é `src/assets/PhaseAssets.js`.
+
+### 14.1 Convenção da pasta
+
+```text
+public/assets/phases/<fase>/stage.png   # ou .jpg / .jpeg / .webp
+public/assets/phases/<fase>/music.mp3   # ou .ogg / .m4a / .wav
+```
+
+Ids de fase aceitos: `sentinela`, `volt`, `sable`, `plantsfleshx`, `omega` (os ids de `PHASES` em `src/config/match.js`). O primeiro candidato encontrado na ordem de `STAGE_CANDIDATES`/`MUSIC_CANDIDATES` vence. `public/assets/phases/LEIA-ME.txt` documenta a convenção para quem for copiar arquivos.
+
+### 14.2 Precedência e ciclo de vida
+
+1. **Envio na interface** (IndexedDB do navegador, store `phase-assets`) — sobrepõe a pasta; `REMOVER` no painel volta ao passo 2.
+2. **Pasta** `public/assets/phases/<fase>/` — versionada com o repositório.
+3. **Padrão** — cenário procedural (`drawDefaultBackdrop`) e silêncio.
+
+Detalhes: envio corrompido cai para a pasta; blob URLs são revogadas no `refresh`; o HEAD de prova ignora `text/html` (SPA fallback responderia 200 para caminho inexistente). O cenário é desenhado com `coverRect` (cover de 960 × 540, sem deformar) e a linha do chão continua em `y = 420` — os pés dos lutadores não mudam de lugar.
+
+### 14.3 Onde entra no desenho
+
+`CanvasRenderer.draw()`: se `stageImage` estiver definido, desenha `drawStage(image)` + `drawStageFloor()`; caso contrário, o fundo procedural original. A imagem só é atribuída quando a fase pedida ainda é a ativa (cargas assíncronas atrasadas são descartadas).

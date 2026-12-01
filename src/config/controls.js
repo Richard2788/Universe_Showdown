@@ -2,8 +2,9 @@
  * Mapeamento de controles: teclado → ações unificadas.
  *
  * As ações são a linguagem comum entre teclado, touch e (futuro) gamepad.
- * O debounce de borda de subida continua no `Fighter` — aqui só traduzimos
- * teclas para nomes de ação, como o `main.js` já fazia.
+ * O debounce de borda de subida e os buffers de responsividade (ataque/pulo,
+ * ATTACK_BUFFER no Fighter) ficam no `Fighter` — aqui só traduzimos teclas
+ * para nomes de ação, como o `main.js` já fazia.
  */
 
 /** Tecla (minúscula) → ação. `event.key` de espaço é ' '. */

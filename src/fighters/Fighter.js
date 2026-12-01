@@ -60,16 +60,47 @@ export const BLOCK_ANIM = { frames: 8, frameTime: 1 / 6 };
 // referência/documentação do kit padrão.
 export const BLOCK_ANIM_TIME = BLOCK_ANIM.frames * BLOCK_ANIM.frameTime;
 
+// ── Postura (agachar/levantar), responsividade e WS/iWS ─────────────────
+// Debounce de postura: o toque no agachar vale imediatamente (responsivo),
+// mas a postura é SEGURADA por um tempo mínimo — um tap de 1 frame não faz
+// o corpo piscar agachado/em pé (debounce honesto no agachar e no levantar).
+export const CROUCH_DEBOUNCE = 0.06; // 60 ms (~4 frames a 60 Hz)
+// Tempo de subida: depois que o debounce solta, o lutador fica nesta janela
+// "levantando" — é nela que os golpes WS (While Standing) existem.
+export const STAND_TIME = 0.15; // 150 ms (~9 frames a 60 Hz)
+// Buffer de ataque: uma pressão registrada um pouco antes de o lutador poder
+// agir (recuperação, stun, pouso, ar) dispara assim que ele pode — latência
+// máxima de 1 pressão por borda de subida, sem auto-repeat.
+export const ATTACK_BUFFER = 0.1;
+
+// Estrutura dos golpes intermediários entre agachar e levantar. Os sprites
+// e os dados definitivos serão criados depois; o Fighter já resolve as
+// variantes e o estado visual por aqui.
+//
+// Formato (chave = nome base em ATTACKS):
+//   WS_ATTACKS.lightAttack = {
+//     data: { ...ATTACKS.lightAttack, duration: 0.3 }, // opcional
+//     state: 'wsLightAttack',                          // atlas futura
+//   }
+//
+// Se a variante não existir (hoje: todas), o golpe usa ATTACKS[nome] e o
+// estado visual base — nenhum comportamento muda até os dados chegarem.
+export const WS_ATTACKS = Object.freeze({});  // While Standing (levantando)
+export const IWS_ATTACKS = Object.freeze({}); // Instant While Standing (agachado)
+
 export class Fighter {
   /**
    * @param {object} [options]
    * @param {number} [options.renderScale] escala visual do sprite (1 = padrão)
+   * @param {number} [options.spriteScale] escala SÓ do desenho (arte nativa); padrão = renderScale
    * @param {number} [options.hurtboxHalfWidth] meia-largura da hurtbox (px, mundo)
    * @param {number} [options.hurtboxHeight] altura da hurtbox (px, mundo)
    * @param {number} [options.maxHealth] vida máxima (padrão 100; fases usam mais)
    * @param {object} [options.attacks] kit de golpes (padrão: ATTACKS deste módulo)
    * @param {object} [options.jumpAnim] timings do estado 'jump' (padrão: JUMP_ANIM)
    * @param {object} [options.blockAnim] reação de block {frames, frameTime} (padrão: BLOCK_ANIM)
+   * @param {object} [options.wsAttacks] variantes WS (levantando) — estrutura, padrão vazio
+   * @param {object} [options.iwsAttacks] variantes iWS (agachado) — estrutura, padrão vazio
    */
   constructor(x, color, face, options = {}) {
     this.x = x; this.y = 0; this.vy = 0; this.color = color; this.face = face;
@@ -81,6 +112,14 @@ export class Fighter {
     this.jumpAnim = options.jumpAnim ?? JUMP_ANIM;
     this.blockAnim = options.blockAnim ?? BLOCK_ANIM;
     this.blockAnimTime = this.blockAnim.frames * this.blockAnim.frameTime;
+    // Estrutura WS/iWS: variantes de golpe por postura (sprites depois).
+    this.wsAttacks = options.wsAttacks ?? WS_ATTACKS;
+    this.iwsAttacks = options.iwsAttacks ?? IWS_ATTACKS;
+    this.attackFrom = null;  // postura de origem do golpe: 'ws'|'iws'|null
+    this.attackState = null; // estado visual do golpe (atlas WS/iWS futura)
+    this.attackBuffer = null; // { name, time } — input buffer de ataque
+    this.crouchTimer = 0;    // debounce: tempo mínimo agachado
+    this.riseTimer = 0;      // janela "levantando" (WS)
     this.health = this.maxHealth; this.attack = null; this.attackName = null;
     this.attackHit = false; this.crouch = false; this.hitTimer = 0;
     this.jumpBuffer = 0; // janela em que um comando de pulo ainda vale ao aterrissar
@@ -100,6 +139,9 @@ export class Fighter {
     this.prev = {};        // ações do frame anterior (debounce honesto)
     // Cada personagem tem tamanho e hurtbox próprios (Plasmo é 4× maior).
     this.renderScale = options.renderScale ?? 1;
+    // Escala do desenho separada do "tamanho físico": kits com arte em
+    // tamanho nativo (Sable) usam spriteScale sem encolher sombra/efeitos.
+    this.spriteScale = options.spriteScale ?? null;
     this.hurtbox = {
       halfWidth: options.hurtboxHalfWidth ?? HURTBOX_HALF_WIDTH,
       height: options.hurtboxHeight ?? 120,
@@ -107,7 +149,9 @@ export class Fighter {
   }
   /** Estado lógico atual — alimenta o SpriteAnimator. */
   getState() {
-    if (this.attack) return this.attackName;
+    // O estado visual do golpe permite que as variantes WS/iWS tenham atlas
+    // própria (attackState); hoje ele é o nome base do golpe.
+    if (this.attack) return this.attackState ?? this.attackName;
     if (this.hitTimer > 0) return 'hit';
     // Reação de block: só existe depois de um bloqueio bem-sucedido (uma vez
     // por bloqueio). Segurar para trás SEM golpe cai no walk/idle — não há
@@ -120,6 +164,43 @@ export class Fighter {
     if (this.running) return 'run';
     return this.walking ? 'walk' : 'idle'; // andar é detectado pelo input
   }
+
+  /** O lutador está na janela de subida (levantando)? Golpes aqui são WS. */
+  isRising() {
+    return this.riseTimer > 0 && !this.crouch;
+  }
+
+  /**
+   * Postura de origem do próximo golpe (estrutura WS/iWS):
+   *   'iws' → agachado: o golpe sai "instantâneo" do agachar;
+   *   'ws'  → levantando: golpe da janela de subida;
+   *   null  → em pé normal (usa ATTACKS direto).
+   */
+  classifyAttack() {
+    if (this.crouch) return 'iws';
+    if (this.riseTimer > 0) return 'ws';
+    return null;
+  }
+
+  /**
+   * Inicia um golpe resolvendo a variante WS/iWS da estrutura.
+   * Sem variante cadastrada, usa ATTACKS[name] e o estado visual base —
+   * os spritesheets/valores definitivos entram depois só nos mapas.
+   * @param {string} name chave de this.attacks
+   * @param {'ws'|'iws'|null} [from] postura de origem
+   */
+  startAttack(name, from = null) {
+    const table = from === 'ws' ? this.wsAttacks : from === 'iws' ? this.iwsAttacks : null;
+    const variant = table?.[name];
+    this.attack = { data: variant?.data ?? this.attacks[name], elapsed: 0 };
+    this.attackName = name;
+    this.attackState = variant?.state ?? name;
+    this.attackFrom = from;
+    this.attackHit = false;
+    this.blocking = false;
+    this.blockAnimTimer = 0; // atacar corta a reação de block
+    this.running = false;    // atacar remove a velocidade da corrida
+  }
   update(dt, actions, opponent) {
     this.hitTimer = Math.max(0, this.hitTimer - dt);
     this.blockTimer = Math.max(0, this.blockTimer - dt);
@@ -129,6 +210,24 @@ export class Fighter {
     const prev = this.prev; // ações do frame anterior → borda de subida
     this.running = false;   // recalculado no ramo de movimento; falso ao atacar
     this.justLanded = false; // vira true só no frame ar → chão (embaixo)
+
+    // ── Buffer de ataque (responsividade máxima) ──
+    // Registra a BORDA DE SUBIDA de cada golpe mesmo quando o lutador ainda
+    // não pode agir (no meio de outro golpe, stun, pouso ou no ar). Assim
+    // nenhuma pressão "some" por 1–2 frames de timing. O debounce continua
+    // valendo: 1 pressão = no máximo 1 golpe; segurar a tecla não repete.
+    for (const name of Object.keys(this.attacks)) {
+      if (actions[name] && !prev[name]) this.attackBuffer = { name, time: ATTACK_BUFFER };
+    }
+    if (this.attackBuffer) {
+      this.attackBuffer.time -= dt;
+      if (this.attackBuffer.time <= 0) this.attackBuffer = null;
+    }
+    // Pulo: a borda também é registrada com o lutador ocupado (golpe/stun);
+    // o impulso sai assim que ele pode agir, dentro da mesma janela de 0,1 s.
+    if (actions.jump && !prev.jump) this.jumpBuffer = 0.1;
+    else this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
+
     if (this.attack) {
       this.attack.elapsed += dt;
       const { activeStart, activeEnd, reach, damage, maxTargetY, height, blockstun, chip, knockback } = this.attack.data;
@@ -173,7 +272,11 @@ export class Fighter {
           this.attackHit = true;
         }
       }
-      if (this.attack.elapsed >= this.attack.data.duration) this.attack = null;
+      if (this.attack.elapsed >= this.attack.data.duration) {
+        this.attack = null;
+        this.attackState = null;
+        this.attackFrom = null;
+      }
     } else {
       // Recuperação de aterrissagem: sem input até a animação do pulo acabar
       // (frames de splat → poça → reforma rodam em solo).
@@ -182,9 +285,25 @@ export class Fighter {
       // impulso) — mover, agachar, atacar e bloquear exigem estar em solo.
       const onGround = grounded && this.y === 0;
       const stunned = this.blockTimer > 0; // blockstun: sem ações até passar
-      // Postura antes do movimento: agachado NÃO anda (defesa agachada fica
-      // parada no lugar, como nos clássicos — só a defesa em pé recua).
-      this.crouch = onGround && !stunned && Boolean(actions.crouch);
+      // ── Postura: agachar/levantar com debounce ──
+      // Agachar começa imediatamente (responsivo), mas é SEGURADO por
+      // CROUCH_DEBOUNCE após soltar — um tap de 1 frame não pisca entre
+      // agachado/em pé. Quando o debounce termina, abre a janela
+      // "levantando" (STAND_TIME), onde existem os golpes WS.
+      const wantsCrouch = onGround && !stunned && Boolean(actions.crouch);
+      this.crouchTimer = Math.max(0, this.crouchTimer - dt);
+      this.riseTimer = Math.max(0, this.riseTimer - dt);
+      if (wantsCrouch) {
+        this.crouch = true;
+        this.crouchTimer = CROUCH_DEBOUNCE; // renova enquanto segura
+        this.riseTimer = 0;                 // re-agachar cancela a subida
+      } else if (this.crouch) {
+        if (this.crouchTimer > 0) this.crouch = true; // debounce: não levanta
+        else {
+          this.crouch = false;
+          this.riseTimer = onGround ? STAND_TIME : 0; // janela WS
+        }
+      }
       // Agachar NÃO corta a reação de block: a sequência completa joga uma
       // vez por bloqueio (inclusive no bloqueio agachado); a guarda baixa
       // só volta quando o timer termina (getState prioriza a reação).
@@ -197,13 +316,8 @@ export class Fighter {
       const canRun = onGround && !stunned && this.hitTimer <= 0
         && !this.crouch && Boolean(actions.run) && forward;
       this.running = canRun && this.y === 0;
-      const speed = canRun ? RUN_SPEED : WALK_SPEED;
-      if (onGround && !stunned && !this.crouch && actions.left) this.x -= speed * dt;
-      if (onGround && !stunned && !this.crouch && actions.right) this.x += speed * dt;
-      // Pulo: dispara na BORDA DE SUBIDA (pressionou agora) — segurar não
-      // re-pula. O buffer de 0,1 s cobre o input pouco antes de aterrissar.
-      if (actions.jump && !prev.jump) this.jumpBuffer = 0.1;
-      else this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
+      // Pulo: consome o buffer de 0,1 s (a borda foi registrada no topo do
+      // update, então um pulo pressionado durante um golpe também vale).
       if (this.jumpBuffer > 0 && this.y === 0 && grounded && !stunned) {
         this.vy = 620;  // antes 565; arco mais alto para garantir atravessada completa por cima
         this.jumpBuffer = 0;
@@ -215,21 +329,22 @@ export class Fighter {
         // Corrida antes do pulo mantém o impulso (250 px/s) no ar.
         this.jumpSpeed = this.running ? RUN_SPEED : AIR_JUMP_SPEED;
       }
-      this.walking = onGround && !stunned && moving && !this.crouch;
-      if (onGround && !stunned) {
-        // Ataques: também só na borda de subida (debounce honesto — vale
-        // igual para teclado, touch e CPU, que emite `true` por 1 frame).
-        for (const name of Object.keys(this.attacks)) {
-          if (actions[name] && !prev[name]) {
-            this.attack = { data: this.attacks[name], elapsed: 0 };
-            this.attackName = name;
-            this.attackHit = false;
-            this.blocking = false;
-            this.blockAnimTimer = 0; // atacar corta a reação de block
-            break;
-          }
-        }
+      // ── Ataques: consome o buffer (1 borda de subida = 1 golpe) ──
+      // A postura no momento da execução decide a variante (WS/iWS); sem
+      // dados cadastrados, o golpe usa ATTACKS e o estado visual base.
+      if (onGround && !stunned && this.attackBuffer) {
+        const { name } = this.attackBuffer;
+        this.attackBuffer = null;
+        this.startAttack(name, this.classifyAttack());
       }
+      // Movimento DEPOIS do ataque: começar um golpe corta a velocidade da
+      // corrida — no frame em que o golpe sai o lutador não desliza a 250 px/s.
+      if (onGround && !stunned && !this.crouch && !this.attack) {
+        const speed = canRun ? RUN_SPEED : WALK_SPEED;
+        if (actions.left) this.x -= speed * dt;
+        if (actions.right) this.x += speed * dt;
+      }
+      this.walking = onGround && !stunned && moving && !this.crouch && !this.attack;
       // Defesa tradicional = recuo: segurar a direção que se afasta do
       // oponente (no chão, sem atacar). Em pé bloqueia high/mid; agachado
       // bloqueia mid/low — a checagem de acerto aplica a tabela.

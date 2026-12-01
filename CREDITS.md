@@ -1,8 +1,8 @@
 # Créditos, origem e licenças de assets — Universe Showdown
 
 > Inventário de código, sprites, fontes, áudio e ferramentas de terceiros.
-> **Atualizado em:** 2026-11-24.
-> **Status:** a publicação pública está **bloqueada** até que a licença do código e a origem/licença dos sprites do Plasmo sejam regularizadas.
+> **Atualizado em:** 2026-11-30.
+> **Status:** a publicação pública está **bloqueada** até que a licença do código e as licenças das artes (Plasmo, Sable e Plantsfleshx) sejam definidas.
 
 ## 1. Resumo
 
@@ -10,13 +10,16 @@
 |---|---|---|---|---|
 | Código | Aplicação Universe Showdown | Repositório GitHub `Richard2788/Universe_Showdown` | A definir (não há `LICENSE`) | Pendente |
 | Personagem | Plasmo (Player 01) | Spritesheets extraídos de JPEGs; pipeline em `extract-plasmo.ps1` | Desconhecida / a confirmar | **Bloqueante** |
-| Personagem | Sable (adversária da fase 3) | Spritesheets PNG com fundo transparente fornecidas pelo autor; normalizadas por `extract-sable.ps1` | Desconhecida / a confirmar | **Bloqueante** |
+| Personagem | Sable (adversária da fase 3) | Spritesheets PNG com fundo transparente, **arte autoral do projeto**; importadas como estão por `import-sable.ps1` | A definir (não há `LICENSE`) | Pendente |
+| Personagem | Plantsfleshx (adversário da fase 4) | Spritesheets PNG com fundo transparente, **arte autoral do projeto** (`plantshx_nobg`); importadas como estão por `import-plantsfleshx.ps1` | A definir (não há `LICENSE`) | Pendente |
 | Personagem | Oponente placeholder | Desenho procedural em `PlaceholderAtlas.js` | Original do projeto (a confirmar) | Provisório |
 | Template | `knight.json` | Template de formato de animação | Original do projeto | Sem PNG |
 | Cenário | Arena e parallax | Desenho procedural em `CanvasRenderer.js` | Original do projeto | Provisório |
+| Cenário | Cenário por fase (transferido) | Arquivos enviados pelo jogador ou copiados para `public/assets/phases/<fase>/` — não versionados por padrão | Do usuário que enviar; verificar antes de redistribuir | Sob demanda |
 | UI | HUD, menu e controles | HTML/CSS do projeto | Original do projeto | — |
 | Fontes | `Inter, ui-sans-serif, system-ui` | Fontes do sistema operacional; nenhum arquivo empacotado | Respectivas licenças do sistema | — |
-| Áudio | Efeitos e música | Não implementados | — | Pendente |
+| Áudio | Música por fase (transferida) | Arquivos enviados pelo jogador ou `public/assets/phases/<fase>/music.*` — nenhum no repositório | Do usuário que enviar; verificar antes de redistribuir | Sob demanda |
+| Áudio | Efeitos sonoros | Não implementados | — | Pendente |
 | Dependência | Vite 7.3.8 | npm | MIT | OK |
 | Dependência | SAT.js (`sat`) 0.9.0 | npm | MIT | Declarada, não usada |
 
@@ -68,27 +71,47 @@ Dados de runtime: `src/characters/Plasmo.js`.
 
 ### 3.2 Sable — adversária da fase 3
 
-Arquivos em `public/assets/characters/sable/` (11 atlas PNG, células 192 × 192):
+Arquivos em `public/assets/characters/sable/` (12 folhas nativas, células por estado):
 
 - `idle.png`, `walk.png`, `run.png`, `jump.png`, `crouch.png`, `block.png`, `hit.png`
 - `lightAttack.png`, `mediumAttack.png`, `heavyAttack.png` (o `kick` reutiliza a arte do `heavyAttack`; não há `kick.png`)
+- `rise.png`, `walkBack.png` (importados e prontos; ainda não solicitados pelo runtime)
 
 Dados de runtime: `src/characters/Sable.js`; kit em `src/characters/roster.js`.
 
-**Origem conhecida:** spritesheets PNG com fundo transparente (uma folha por estado, com `meta.json`) fornecidas pelo autor do projeto a partir de uma pasta externa ao repositório (`spritesheets_lutadora_transparentes`); normalizadas por `scripts/extract-sable.ps1`. As folhas da fonte incluem estados não usados (`caminhando_tras`, `levante…`), omitidos por parity com o Plasmo.
+**Origem conhecida:** spritesheets PNG com fundo transparente (uma folha por estado, com `meta.json`) de **arte autoral do projeto** (confirmado pelo autor em 2026-11-30), fornecidas a partir de uma pasta externa ao repositório (`spritesheets_lutadora_transparentes`); importadas **como estão** por `scripts/import-sable.ps1` (sem recorte/reescala de pixels). Célula e pivô de corpo são declarados por estado em `Sable.js`. As folhas `caminhando_tras`/`levantando` foram importadas como `walkBack`/`rise`, mas o Fighter ainda não pede esses estados.
 
 **O que ainda falta registrar:**
 
-- autor/origem artística dos desenhos (mesma questão do Plasmo: são da mesma fonte?);
-- licença ou cessão de uso;
+- licença ou cessão de uso (a origem artística já foi confirmada como autoral);
 - permissão para uso comercial e modificação, se aplicável;
-- URL/origem dos arquivos originais;
-- data de aquisição;
+- data de criação/aquisição, se relevante;
 - atribuição exigida.
 
-**Status:** **origem/licença a confirmar**. Não redistribuir publicamente até a regularização.
+**Status:** **licença a definir** (arte autoral do projeto). Não redistribuir publicamente até a regularização.
 
-### 3.3 Oponente placeholder
+### 3.3 Plantsfleshx — adversário da fase 4
+
+Arquivos em `public/assets/characters/plantsfleshx/` (8 folhas nativas, células por estado):
+
+- `walk.png` (usado por `idle`, `walk` e `run`)
+- `block.png`, `crouch.png`, `hit.png`, `jump.png`
+- `lightAttack.png`, `mediumAttack.png`, `heavyAttack.png` (o `kick` reutiliza a arte do `mediumAttack`; não há `kick.png`)
+
+Dados de runtime: `src/characters/Plantsfleshx.js` (grade, pivôs, `groundOffset`, escala e `PLANT_ATTACKS`); kit em `src/characters/roster.js`.
+
+**Origem conhecida:** spritesheets PNG com fundo transparente (uma folha por movimento, **sem** `meta.json`) de **arte autoral do projeto** (confirmado pelo autor em 2026-11-30), fornecidas a partir de uma pasta externa ao repositório (`plantshx_nobg`); importadas **como estão** por `scripts/import-plantsfleshx.ps1` (sem recorte/reescala de pixels). A grade foi medida por projeção alfa e é declarada em `Plantsfleshx.js`. O alcance maior (`PLANT_ATTACKS`) é decisão de design do personagem, não alteração da arte.
+
+**O que ainda falta registrar:**
+
+- licença ou cessão de uso (a origem artística já foi confirmada como autoral);
+- permissão para uso comercial e modificação, se aplicável;
+- data de criação/aquisição, se relevante;
+- atribuição exigida.
+
+**Status:** **licença a definir** (arte autoral do projeto). Não redistribuir publicamente até a regularização.
+
+### 3.4 Oponente placeholder
 
 - Gerado proceduralmente por `src/characters/PlaceholderAtlas.js` em canvas offscreen.
 - Cores e poses definidas em código.
@@ -97,7 +120,7 @@ Dados de runtime: `src/characters/Sable.js`; kit em `src/characters/roster.js`.
 
 **Status:** provisório; substituir por arte real e registrar a licença.
 
-### 3.4 Template `knight.json`
+### 3.5 Template `knight.json`
 
 - Arquivo: `public/assets/characters/knight/knight.json`.
 - É apenas um template do formato de animação.
@@ -109,11 +132,11 @@ Dados de runtime: `src/characters/Sable.js`; kit em `src/characters/roster.js`.
 ## 4. Cenário e efeitos
 
 - Arena, chão, montanhas e ruínas são desenhados proceduralmente em `src/rendering/CanvasRenderer.js`.
-- Não há PNG de cenário nem camadas parallax externas nesta versão.
+- Não há PNG de cenário nem camadas parallax externas nesta versão — **exceto o cenário por fase**: o jogador pode transferir uma imagem por fase (pela interface ou para `public/assets/phases/<fase>/stage.*`), que é desenhada por cima do procedural. Esses arquivos **não vêm do repositório**; antes de redistribuir uma build que os inclua, registrar origem/licença de cada um.
 - Efeitos de bloqueio (escudo, faíscas e anel de choque) são desenhados em Canvas.
 - A marca de contato no frame ativo é um indicador visual de depuração.
 
-**Status:** arte procedural provisória, original do projeto (a confirmar na licença do código).
+**Status:** arte procedural provisória, original do projeto (a confirmar na licença do código); cenário transferido sob demanda, de responsabilidade de quem enviar.
 
 ## 5. Fontes
 
@@ -124,13 +147,13 @@ Dados de runtime: `src/characters/Sable.js`; kit em `src/characters/roster.js`.
 
 ## 6. Áudio
 
-- Nenhum efeito sonoro, música ou voz implementado.
-- Não há arquivos de áudio no repositório.
+- Nenhum efeito sonoro ou voz implementado.
+- **Música por fase:** o jogo reproduz em loop um arquivo `music.*` por fase quando ele existe — enviado pelo jogador (IndexedDB, não sai do navegador) ou colocado em `public/assets/phases/<fase>/`. **Não há arquivos de áudio no repositório.** Ao adicionar um à pasta, registrar aqui autor, origem e licença.
 - Ao adicionar áudio:
   - registrar autor, origem e licença;
   - confirmar permissão para uso e modificação;
-  - respeitar políticas de autoplay do navegador;
-  - manter opção de mute/volume.
+  - respeitar políticas de autoplay do navegador (a recusa é tratada e o áudio retoma no primeiro gesto);
+  - manter opção de mute/volume (botão **SOM** no rodapé, persistente).
 
 ## 7. Ferramentas e dependências de terceiros
 
@@ -168,10 +191,12 @@ Quando houver, incluir:
 
 - [ ] Definir e adicionar `LICENSE` para o código.
 - [ ] Registrar autor, origem e licença dos sprites do Plasmo.
-- [ ] Registrar autor, origem e licença dos sprites da Sable.
+- [ ] Definir a licença dos sprites da Sable (origem autoral já confirmada).
+- [ ] Definir a licença dos sprites do Plantsfleshx (origem autoral já confirmada).
 - [ ] Confirmar permissão de uso, modificação e distribuição.
 - [ ] Substituir o oponente placeholder por arte com licença registrada.
 - [ ] Registrar licença da arte final do cenário.
+- [ ] Registrar licença de qualquer cenário/música por fase incluído em uma build distribuída.
 - [ ] Registrar licença de qualquer fonte empacotada.
 - [ ] Registrar licença de qualquer áudio adicionado.
 - [ ] Revisar licenças das dependências diretas e transitivas.

@@ -9,7 +9,7 @@
 
 O projeto saiu do scaffold e hoje é um **protótipo jogável de luta local**. É possível abrir o jogo, escolher a dificuldade da CPU, jogar **Jogador vs CPU**, assistir **CPU vs CPU** ou percorrer a **campanha de 5 fases** (melhor de 3 rounds, cronômetro, pontuação e tela de resultado). O combate tem quatro golpes, defesa direcional, posturas, stun, knockback, efeitos de bloqueio e IA com cinco perfis (três no menu rápido; `elite`/`lendario` nas fases finais).
 
-Ainda não é o MVP completo: faltam save/progressão persistente, seleção de personagem, gamepad, áudio, validação em aparelho físico e publicação no Render.
+Ainda não é o MVP completo: faltam save/progressão persistente, seleção de personagem, gamepad, sons de efeito (SFX), validação em aparelho físico e publicação no Render. A **música e o cenário por fase** já existem via transferência de arquivos.
 
 | Área | Status | Evidência no projeto |
 |---|---|---|
@@ -23,12 +23,13 @@ Ainda não é o MVP completo: faltam save/progressão persistente, seleção de 
 | Modos e menu | Implementado | Menu inicial com chips das 5 fases, `pvc`, `cvc`, campanha, seleção de dificuldade e tela cheia. |
 | Controles | Parcial | Touch multi-touch e teclado implementados; gamepad pendente. |
 | Partida | Implementado | Campanha: melhor de 3, cronômetro, pontuação, progressão e resultado. Partida rápida: vida única e `READY`/`ROUND END`. |
-| Áudio | Pendente | Nenhum som ou música implementado. |
+| Cenário e música por fase | Implementado | Envio na interface (IndexedDB) ou pasta `public/assets/phases/<fase>/`; precedência envio > pasta > procedural/silêncio; `PhaseAssets.js`, `PhaseMusic.js`, `PhaseAssetsPanel.js`. |
+| Áudio (SFX) | Pendente | Efeitos de soco/bloqueio/round ainda não implementados (a música de fase existe). |
 | On-line e persistência | Pendente | Fora do MVP; não há backend obrigatório. |
-| Testes automatizados | Implementado | 12 arquivos de teste, 25 suítes e 110 checks passando (`npm test`). |
+| Testes automatizados | Implementado | 18 arquivos de teste, 46 suítes e 197 checks passando (`npm test`). |
 | Publicação | Pendente | Instruções de Render existem; não há URL publicada registrada. |
 | Validação em celular físico | Pendente | Nenhum registro de teste em Android/iOS real. |
-| Licenças de assets | Pendente | Origem/licença do Plasmo ainda não documentada; ver `CREDITS.md`. |
+| Licenças de assets | Pendente | Origem/licença do Plasmo, da Sable e do Plantsfleshx ainda não documentada; ver `CREDITS.md`. |
 
 ### O que já é jogável
 
@@ -40,13 +41,14 @@ Ainda não é o MVP completo: faltam save/progressão persistente, seleção de 
 - Esquivar de golpes de chão com o pulo e atravessar o oponente por cima.
 - Ver barra de vida, status da partida, feedback de bloqueio e overlay de debug (`?debug=1`).
 - Reiniciar os lutadores pelo botão **REINICIAR**.
+- Transferir cenário e música por fase pelo menu (**CENÁRIO E MÚSICA DAS FASES**) ou pela pasta da fase, e silenciar com o botão **SOM**.
 
 ### O que ainda falta para o MVP
 
-- Save/progressão persistente da campanha, seleção de personagem e desbloqueios (Sable planejada).
+- Save/progressão persistente da campanha, seleção de personagem e desbloqueios.
 - Balanceamento fino das fases finais com base em playtest real.
 - Gamepad.
-- Áudio e controle de volume.
+- Sons de efeito (SFX) e controle de volume fino (a música por fase com mudo já existe).
 - Pausa explícita por perda de foco/aba oculta (hoje há limpeza de input e clamp de delta).
 - Segundo personagem real, arena com arte final e efeitos de impacto mais completos.
 - Validação de ergonomia, multi-touch e desempenho em Android/iOS reais.
@@ -55,10 +57,11 @@ Ainda não é o MVP completo: faltam save/progressão persistente, seleção de 
 
 ### Verificação desta atualização
 
-Em 2026-11-24:
+Em 2026-11-30:
 
-- `npm test` → **110 checks aprovados**, 25 suítes, 0 falhas.
-- `vite build` em diretório temporário → **build concluída sem erro**.
+- `npm test` → **197 checks aprovados**, 46 suítes, 0 falhas.
+- `npm run build` → **build concluída sem erro**.
+- Smoke visual no Chrome headless (`?enemy=plantsfleshx&debug=1`): kit do Plantsfleshx carregado (11 folhas no animador), fase 4 da campanha aplicada (`PLANTSFLESHX`, vida 140, hurtbox 52 × 125), alcance de médio alcance ativo e partida rápida mapeando para `plantsfleshx` — 0 erros de console.
 - `sat` consta em `package.json`, mas **não é importado** por nenhum módulo de `src/` ou `tests/`.
 
 ## 0.1 Fontes de verdade
@@ -75,6 +78,7 @@ Os documentos descrevem o estado; o código define o comportamento. Quando houve
 | Corrida por duplo-toque | `src/core/RunDetector.js` |
 | Loop com passo fixo | `src/core/GameLoop.js` |
 | Animação e arte do Plasmo | `src/characters/Plasmo.js`, `src/characters/animations.js`, `src/rendering/SpriteAnimator.js` |
+| Cenário/música por fase (carga, precedência, reprodução) | `src/assets/PhaseAssets.js`, `src/assets/PhaseMusic.js`, `src/ui/PhaseAssetsPanel.js` |
 | Regras visuais e responsividade | `src/styles/main.css`, `src/rendering/CanvasRenderer.js` |
 | Estrutura de assets e pipeline | `ASSETS-ATLAS.md` |
 | Contrato de regressão | `tests/*.test.mjs` |
@@ -159,7 +163,7 @@ O jogador acessa o mesmo endereço web. Não faz parte do MVP criar aplicativos 
 
 ### Formato da partida (implementado)
 
-- Campanha com 5 fases escalonadas: SENTINELA, VOLT, KRONOS, NÊMESIS e ÔMEGA.
+- Campanha com 5 fases escalonadas: SENTINELA, VOLT, KRONOS (Sable), PLANTSFLESHX e ÔMEGA.
 - Melhor de 3 rounds por fase, cronômetro por round e placar de rounds.
 - Pontuação por round, vida restante, tempo, KO, round perfeito, dano causado e bônus de fase.
 - Tela de resultado com **PRÓXIMA FASE**, **TENTAR NOVAMENTE**, **JOGAR NOVAMENTE** e **VOLTAR AO MENU**.
@@ -381,9 +385,13 @@ O pacote `sat` está instalado, mas **não é importado** por nenhum módulo. A 
 ```text
 src/
 ├── main.js
+├── assets/
+│   ├── PhaseAssets.js
+│   └── PhaseMusic.js
 ├── config/
 │   ├── game.js
-│   └── controls.js
+│   ├── controls.js
+│   └── match.js
 ├── core/
 │   ├── GameLoop.js
 │   ├── InputManager.js
@@ -392,12 +400,16 @@ src/
 │   └── Fighter.js
 ├── game/
 │   ├── Game.js
+│   ├── MatchManager.js
 │   └── physics.js
 ├── ai/
 │   └── CPUController.js
 ├── characters/
 │   ├── animations.js
 │   ├── Plasmo.js
+│   ├── Sable.js
+│   ├── Plantsfleshx.js
+│   ├── roster.js
 │   └── PlaceholderAtlas.js
 ├── rendering/
 │   ├── CanvasRenderer.js
@@ -405,7 +417,8 @@ src/
 ├── ui/
 │   ├── HUD.js
 │   ├── TouchControls.js
-│   └── FullscreenToggle.js
+│   ├── FullscreenToggle.js
+│   └── PhaseAssetsPanel.js
 └── styles/
     └── main.css
 ```
@@ -414,8 +427,8 @@ src/
 
 | Módulo | Responsabilidade |
 |---|---|
-| `main.js` | Inicializa o jogo, menu, touch, teclado, tela cheia e tratamento de erros. |
-| `Game.js` | Orquestra modos, lutadores, IA, loop, reset, animadores e render. |
+| `main.js` | Inicializa o jogo, menu, touch, teclado, tela cheia, painel de assets de fase e tratamento de erros. |
+| `Game.js` | Orquestra modos, lutadores, IA, loop, reset, animadores, render e a aplicação de cenário/música da fase (`setPhaseAssets`/`refreshPhaseAssets`). |
 | `Fighter.js` | Estados, física do lutador, ataques, defesa, dano, stun, knockback e dados de golpe. |
 | `physics.js` | Separação de corpos e atualização de face, sem dependência de DOM. |
 | `CPUController.js` | Decisões da IA e emissão de ações no mesmo formato do input humano. |
@@ -423,11 +436,14 @@ src/
 | `InputManager.js` | Ações unificadas por fonte (teclado/touch) e limpeza. |
 | `RunDetector.js` | Duplo-toque na direção para corrida. |
 | `CanvasRenderer.js` | Arena, cenário procedural, lutadores, debug e efeito de bloqueio. |
-| `SpriteAnimator.js` | Seleção de frame, `frameAnchors`, recorte e desenho da atlas. |
+| `SpriteAnimator.js` | Seleção de frame, `frameAnchors`/`anchorX`, recorte e desenho da atlas. |
 | `HUD.js` | Escrita de vida, rótulos e status no DOM. |
 | `TouchControls.js` | Pointer Events multi-touch e estado visual dos botões. |
 | `FullscreenToggle.js` | Fullscreen API e tentativa de orientação. |
-| `Plasmo.js` / `animations.js` | Dados de animação por estado. |
+| `PhaseAssets.js` | Cenário/música por fase: precedência envio > pasta > padrão, cache/blob URLs, `coverRect` e prova de existência. |
+| `PhaseMusic.js` | Música em loop, pausa no menu, retomada, mudo persistente e tolerância a autoplay. |
+| `PhaseAssetsPanel.js` | Painel de envio/remoção/prévia por fase no menu (arrastar-e-soltar e validação). |
+| `Plasmo.js` / `Sable.js` / `Plantsfleshx.js` / `roster.js` / `animations.js` | Dados de animação por estado, alcance próprio do Plantsfleshx e kits de personagem. |
 | `PlaceholderAtlas.js` | Atlas procedural para oponente e fallback. |
 
 ### Fluxo de entrada
@@ -467,14 +483,14 @@ Não há classe de máquina de estados explícita; as prioridades e transições
 ### Animação
 
 - Uma atlas por estado para o Plasmo; placeholder 96 × 96 para o oponente.
-- `frameAnchors` por frame mantém o corpo no eixo ao espelhar.
+- `frameAnchors` (Plasmo, por frame) ou `anchorX` (Sable e Plantsfleshx, por estado) mantêm o corpo no eixo ao espelhar; `groundOffset` (Plantsfleshx) desce o desenho quando a folha tem margem vazia abaixo dos pés, `frameOffsetsY` (Sable) neutraliza a elevação desenhada do pulo e `meta.artFacing` (Plantsfleshx, `-1`) corrige a arte nativa que olha para a esquerda.
 - `activeFrom`/`activeTo` devem casar com `activeStart`/`activeEnd`.
 - Pipeline detalhado e inventário em `ASSETS-ATLAS.md`.
 
 ### Testes
 
-- 14 arquivos de teste em `tests/` (mais `helpers.mjs`), 30 suítes, 129 checks.
-- Cobertura: loop, input, HUD, defesa, knockback, locomoção, corrida, pulo travado, altura de golpe, efeito de bloqueio, bloqueio clássico da IA, âncoras e integridade dos dados do Plasmo.
+- 18 arquivos de teste em `tests/` (mais `helpers.mjs`), 46 suítes, 197 checks.
+- Cobertura: loop, input, HUD, defesa, knockback, locomoção, corrida, pulo travado, altura de golpe, efeito de bloqueio, bloqueio clássico da IA, âncoras e integridade dos dados do Plasmo, arte/pivôs da Sable, arte/pivôs/alcance do Plantsfleshx, buffers WS/iWS e cenário/música por fase (precedência, `coverRect`, validação e ciclo da música).
 - Os testes são contrato de regressão: mudanças de balanceamento exigem justificativa e atualização explícita dos testes.
 - Não há testes de navegador, DOM real, touch físico ou e2e.
 
@@ -483,15 +499,18 @@ Não há classe de máquina de estados explícita; as prioridades e transições
 ### Estado atual da arte
 
 - **Plasmo** (Player 01): arte real em PNG, uma atlas por estado, carregada de `public/assets/characters/plasmo/`.
+- **Sable** (adversária da fase 3): folhas nativas por estado, importadas como estão de `public/assets/characters/sable/`.
+- **Plantsfleshx** (adversário de médio alcance da fase 4): 8 folhas nativas por movimento, importadas como estão de `public/assets/characters/plantsfleshx/`, com grade/pivôs/`groundOffset` medidos e `reach` ampliado por `PLANT_ATTACKS`.
 - **Oponente**: atlas procedural placeholder gerada em canvas, com a mesma grade 96 × 96 do template.
-- **Arena e cenário**: desenho procedural com camadas de parallax; não há PNG de cenário.
+- **Arena e cenário**: desenho procedural com camadas de parallax; sem PNG próprio, mas aceita **cenário transferido por fase** (envio ou `public/assets/phases/<fase>/stage.*`), desenhado em cover por cima do procedural.
 - **Efeitos**: impacto de bloqueio, escudo, faíscas e anel de choque do forte; marca de contato no frame ativo.
 - **UI**: HTML/CSS, sem assets gráficos externos.
 - **Fontes**: família do sistema (`Inter, ui-sans-serif, system-ui`), sem arquivo de fonte empacotado.
 
 ### Áudio
 
-**Pendente.** Não há efeitos de soco, chute, bloqueio, impacto, round ou trilha sonora. Também não há controle de volume ou mute.
+- **Música por fase (implementada):** arquivo `music.*` por fase (envio ou pasta), em loop durante a partida, pausa no menu, retomada sem reiniciar e mudo persistente (botão **SOM**). Recusa de autoplay é tolerada e o áudio retoma no próximo gesto.
+- **SFX (pendente):** não há efeitos de soco, chute, bloqueio, impacto ou round; não há controle de volume além do mudo da música.
 
 ### Propriedade intelectual e licenças
 
@@ -525,6 +544,7 @@ Não há classe de máquina de estados explícita; as prioridades e transições
 - Cinco perfis de IA (três no menu rápido; `elite`/`lendario` na campanha).
 - Corrida por duplo-toque/Shift.
 - Tela cheia, aviso de retrato e overlay de debug.
+- Cenário e música por fase via transferência de arquivos (interface ou pasta), com botão **SOM**.
 - Testes automatizados de regressão.
 
 ### Fora do MVP

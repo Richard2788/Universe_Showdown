@@ -10,6 +10,12 @@
  * decisão, agressividade, esquiva e — principalmente — `allowedAttacks`,
  * a lista de tipos de golpe que a CPU pode usar.
  *
+ * Postura (2026-11-25): `attackPool()` escolhe o pool pela postura ATUAL do
+ * lutador — `profile.iws` agachado (Instant While Standing) e `profile.ws`
+ * levantando (While Standing), ambos opcionais com fallback para
+ * `allowedAttacks`. Perfis com `punish` também punem quem está LEVANTANDO
+ * (janela WS vulnerável, sem guarda baixa) com o golpe mais rápido primeiro.
+ *
  * Defesa (2026-11-24): bloqueio CLÁSSICO e confiável — ao ver o oponente
  * atacar em alcance, a CPU segura o recuo (e agacha para chute, que fura a
  * guarda em pé). Apenas o atraso (reaction) e a chance de ESQUIVAR
@@ -19,6 +25,11 @@ import { ATTACKS } from '../fighters/Fighter.js';
 
 // Ordem do mais forte ao mais fraco (para punição: usa o mais forte possível).
 const ATTACK_ORDER = ['heavyAttack', 'kick', 'mediumAttack', 'lightAttack'];
+
+// Punição de quem está LEVANTANDO: a janela WS dura ~0,15 s e o levantado
+// não tem guarda baixa — golpe rápido/baixo primeiro (kick e leve) para
+// entrar antes de a postura fechar.
+const RISE_PUNISH_ORDER = ['kick', 'lightAttack', 'mediumAttack', 'heavyAttack'];
 
 // Distância máxima em que o golpe do oponente ainda é uma ameaça real
 // (alcance do forte + meia-hurtbox do alvo, com margem). Dentro dela a CPU
@@ -141,6 +152,21 @@ export class CPUController {
    */
   get attacks() { return this.fighter?.attacks ?? ATTACKS; }
 
+  /**
+   * Pool de golpes permitidos na POSTURA ATUAL do lutador (estrutura WS/iWS):
+   *   - agachado    → `profile.iws` (Instant While Standing)   ou allowedAttacks;
+   *   - levantando  → `profile.ws`  (While Standing)           ou allowedAttacks;
+   *   - em pé       → allowedAttacks.
+   * `ws`/`iws` são opcionais — hoje ausentes (fallback idêntico). Quando os
+   * golpes WS/iWS tiverem dados/sprites, basta preencher os perfis.
+   */
+  attackPool() {
+    const p = this.profile;
+    if (this.fighter.crouch) return p.iws ?? p.allowedAttacks;
+    if (this.fighter.isRising()) return p.ws ?? p.allowedAttacks;
+    return p.allowedAttacks;
+  }
+
   /** Alcance efetivo de um golpe: mesma condição de acerto do Fighter + margem. */
   rangeOf(name) {
     return this.attacks[name].reach + this.opponent.hurtbox.halfWidth - 2;
@@ -149,7 +175,7 @@ export class CPUController {
   /** Maior alcance entre os golpes permitidos (para decidir aproximar). */
   bestRange() {
     let range = 0;
-    for (const name of this.profile.allowedAttacks) {
+    for (const name of this.attackPool()) {
       range = Math.max(range, this.rangeOf(name));
     }
     return range;
@@ -158,7 +184,7 @@ export class CPUController {
   /** Sorteia um golpe permitido cujo alcance cobre a distância atual. */
   pickAttack(dist) {
     const targetY = this.opponent.y;
-    const pool = this.profile.allowedAttacks.filter((n) => {
+    const pool = this.attackPool().filter((n) => {
       const atk = this.attacks[n];
       if (dist > this.rangeOf(n) || targetY >= atk.maxTargetY) return false;
       // Golpe alto passa por cima de quem agacha — não adianta usá-lo.
@@ -239,15 +265,20 @@ export class CPUController {
       }
     }
 
-    // ── Punição: oponente em hitstun/recuperação → golpe mais forte possível ──
-    if (p.punish && oExposed && o.y < 110) {
-      for (const name of ATTACK_ORDER) {
-        if (!p.allowedAttacks.includes(name)) continue;
+    // ── Punição: oponente em hitstun/recuperação ou LEVANTANDO → golpe ──
+    // Quem está na janela WS (levantando) não tem guarda baixa e fica
+    // vulnerável por ~0,15 s: a ordem prioriza kick/leve para entrar antes
+    // de a postura fechar. Pool = postura ATUAL da própria CPU (WS/iWS).
+    const oRising = o.isRising();
+    if (p.punish && (oExposed || oRising) && o.y < 110) {
+      const pool = this.attackPool();
+      for (const name of (oRising ? RISE_PUNISH_ORDER : ATTACK_ORDER)) {
+        if (!pool.includes(name)) continue;
         if (o.y >= this.attacks[name].maxTargetY) continue; // golpe não alcança a altura
         if (dist <= this.rangeOf(name)) {
           a[name] = true;
           this.intent = 'pause'; this.intentTimer = 0.12;
-          this.stateName = 'punish:' + name;
+          this.stateName = (oRising ? 'punish-rise:' : 'punish:') + name;
           return a;
         }
       }

@@ -1,9 +1,16 @@
 /**
  * CanvasRenderer — desenha arena, lutadores e HUD.
  *
+ * Fundo: por padrão é o cenário procedural (céu, grade e ruínas). Quando a
+ * fase tem cenário transferido (upload ou `public/assets/phases/<fase>/`),
+ * `stageImage` é definido e a arena desenha a imagem cobrindo o quadro, com
+ * o chão marcado por baixo dos pés dos lutadores.
+ *
  * Lutadores: se um SpriteAnimator (atlas) estiver disponível, desenha o
  * frame atual da spritesheet; senão cai no desenho procedural original.
  */
+import { coverRect } from '../assets/PhaseAssets.js';
+
 export class CanvasRenderer {
   constructor(ctx, width, height) {
     this.ctx = ctx; this.width = width; this.height = height;
@@ -14,6 +21,7 @@ export class CanvasRenderer {
     this.debug = false;
     this.usesPlaceholder = false;
     this.banner = null; // anúncio central (ROUND/LUTE/K.O.) da campanha
+    this.stageImage = null; // cenário transferido da fase (null = procedural)
   }
 
   setAnimator(fighter, animator) {
@@ -23,6 +31,19 @@ export class CanvasRenderer {
   }
 
   draw(player, enemy, frame) {
+    if (this.stageImage) {
+      // Cenário transferido da fase: imagem cobrindo a arena + chão marcado.
+      this.drawStage(this.stageImage);
+      this.drawStageFloor();
+    } else {
+      this.drawDefaultBackdrop();
+    }
+    for (const [fighter, label] of [[player, this.playerLabel], [enemy, this.enemyLabel]]) this.drawFighter(fighter, label);
+    if (this.banner) this.drawBanner();
+  }
+
+  /** Fundo procedural original: céu em degradê, grade, chão e ruínas. */
+  drawDefaultBackdrop() {
     const c = this.ctx;
     const w = this.width, h = this.height;
     const sky = c.createLinearGradient(0, 0, 0, h);
@@ -36,8 +57,34 @@ export class CanvasRenderer {
     c.fillStyle = '#202d40'; c.fillRect(0, 420, w, 120);
     c.strokeStyle = '#53647c'; c.globalAlpha = .6; c.beginPath(); c.moveTo(0, 420); c.lineTo(w, 420); c.stroke(); c.globalAlpha = 1;
     this.drawScenery();
-    for (const [fighter, label] of [[player, this.playerLabel], [enemy, this.enemyLabel]]) this.drawFighter(fighter, label);
-    if (this.banner) this.drawBanner();
+  }
+
+  /**
+   * Cenário transferido da fase: cobre 960 × 540 sem deformar (cover) e
+   * centraliza o excesso. A linha do chão continua em y = 420 — é onde os
+   * pés e as sombras dos lutadores são ancorados.
+   */
+  drawStage(image) {
+    const c = this.ctx;
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    const { dx, dy, dw, dh } = coverRect(width, height, this.width, this.height);
+    c.drawImage(image, dx, dy, dw, dh);
+  }
+
+  /** Faixa de chão sobre o cenário: escurece a base e marca y = 420. */
+  drawStageFloor() {
+    const c = this.ctx;
+    const w = this.width, h = this.height;
+    const shade = c.createLinearGradient(0, 420, 0, h);
+    shade.addColorStop(0, 'rgba(9,13,24,0)');
+    shade.addColorStop(1, 'rgba(9,13,24,.55)');
+    c.fillStyle = shade;
+    c.fillRect(0, 420, w, h - 420);
+    c.save();
+    c.strokeStyle = '#53647c'; c.globalAlpha = .55; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, 420.5); c.lineTo(w, 420.5); c.stroke();
+    c.restore();
   }
 
   /**
@@ -96,7 +143,7 @@ export class CanvasRenderer {
 
   drawFighter(f, label) {
     const c = this.ctx, x = f.x, floor = 420 - f.y;
-    const scale = 1.1 * (f.renderScale ?? 1);
+    const scale = 1.1 * (f.spriteScale ?? f.renderScale ?? 1);
     c.save(); c.translate(x, floor); c.scale(f.face, 1);
     c.globalAlpha = .22; c.fillStyle = '#000'; c.beginPath();
     c.ellipse(0, 0, 42 * (f.renderScale ?? 1), 8 * (f.renderScale ?? 1), 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;

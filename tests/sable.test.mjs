@@ -1,12 +1,16 @@
 /**
- * Sable — kit, arte e sincronia (Fases 1 e 2 do plano).
+ * Sable — kit, arte importada e sincronia (Fases 1 e 2 do plano).
  *
- * Contrato: a personagem usa as atlas REAIS de
- * public/assets/characters/sable/ em células 192×192 (uma fileira por
- * estado), com timings de ataque derivados de ATTACKS pela mesma fórmula
- * do Plasmo e substituições explícitas onde a fonte não tem arte. Nada
- * aqui altera números de combate — o kit de golpes continua o padrão até
- * a Fase 3 criar SABLE_ATTACKS.
+ * Contrato da arte (2026-11-30): as spritesheets transparentes prontas do
+ * autor são usadas COMO ESTÃO — uma folha por estado, sem recorte/reescala
+ * de pixels. Cada estado declara a própria célula (`frameWidth` ×
+ * `frameHeight`), o número de frames e um `anchorX` de corpo (pivô do
+ * desenho). O kit aplica SABLE_SPRITE_SCALE global no renderer para manter a
+ * paridade de tamanho com o Plasmo. Os timings de ataque continuam
+ * derivados de ATTACKS pela mesma fórmula do Plasmo; nada aqui altera
+ * números de combate. O pulo declara `frameOffsetsY` (margens vazias abaixo
+ * dos pés medidas por projeção alfa) para os pés seguirem só o `f.y` da
+ * física, sem somar a elevação desenhada na folha.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,11 +19,29 @@ import { fileURLToPath } from 'node:url';
 import { PHASES } from '../src/config/match.js';
 import { ROSTER } from '../src/characters/roster.js';
 import { Fighter, ATTACKS, BLOCK_ANIM } from '../src/fighters/Fighter.js';
-import { SABLE_JUMP_ANIM, SABLE_BLOCK_ANIM } from '../src/characters/Sable.js';
+import {
+  SABLE_SPRITE_SCALE, SABLE_JUMP_ANIM, SABLE_BLOCK_ANIM,
+} from '../src/characters/Sable.js';
+import { SpriteAnimator } from '../src/rendering/SpriteAnimator.js';
 import { DT } from './helpers.mjs';
 
-const CELL = 192;
 const kit = ROSTER.sable;
+
+/** Dimensões esperadas dos PNGs — exatamente as folhas nativas importadas. */
+const SOURCE_PNG = {
+  idle: [528, 176],
+  walk: [700, 172],
+  run: [710, 157],
+  jump: [510, 184],
+  crouch: [240, 99],
+  block: [596, 198],
+  hit: [924, 183],
+  lightAttack: [254, 145],
+  mediumAttack: [808, 194],
+  heavyAttack: [812, 206],
+  rise: [246, 162],
+  walkBack: [484, 146],
+};
 
 /** Lê o IHDR de um PNG: { width, height } — sem dependência externa. */
 function pngSize(path) {
@@ -38,27 +60,64 @@ describe('Sable — kit e campanha', () => {
     assert.equal(PHASES[2].name, ROSTER.sable.label);
   });
 
-  it('tem uma atlas PNG de célula 192×192 para cada estado usado pelo Fighter', () => {
+  it('cada estado usado pelo Fighter tem PNG com a célula declarada', () => {
     const states = ['idle', 'walk', 'run', 'jump', 'crouch', 'block', 'hit',
       'lightAttack', 'mediumAttack', 'heavyAttack', 'kick'];
     for (const name of states) {
       const state = kit.data.states[name];
       assert.ok(state, `estado ${name} ausente de SABLE_DATA`);
+      assert.ok(state.frameWidth > 0 && state.frameHeight > 0,
+        `${name}: célula não declarada`);
+      assert.equal(state.columns, state.frames, `${name}: columns ≠ frames`);
       const path = assetPath(state.image);
       assert.ok(existsSync(path), `atlas ausente: ${state.image}`);
       const { width, height } = pngSize(path);
-      assert.equal(height, CELL, `${state.image}: altura ≠ ${CELL}`);
-      assert.equal(width, state.frames * CELL,
-        `${state.image}: largura ${width} ≠ frames (${state.frames}) × ${CELL}`);
+      assert.equal(height, state.frameHeight, `${state.image}: altura ≠ frameHeight`);
+      assert.equal(width, state.frames * state.frameWidth,
+        `${state.image}: largura ${width} ≠ frames (${state.frames}) × frameWidth (${state.frameWidth})`);
     }
+  });
+
+  it('as folhas são as nativas importadas, sem recorte/reescala', () => {
+    for (const [name, [width, height]] of Object.entries(SOURCE_PNG)) {
+      const state = kit.data.states[name];
+      assert.ok(state, `estado ${name} ausente de SABLE_DATA`);
+      const png = pngSize(assetPath(state.image));
+      assert.deepEqual([png.width, png.height], [width, height],
+        `${state.image}: dimensões diferentes da folha de origem`);
+    }
+    // Folhas extras importadas (ainda não pedidas pelo Fighter): prontas.
+    assert.ok(kit.data.states.rise, 'rise ausente (levantando)');
+    assert.ok(kit.data.states.walkBack, 'walkBack ausente (caminhando_tras)');
   });
 
   it('kick substitui explicitamente a arte do heavyAttack (sem chute na fonte)', () => {
     const { kick, heavyAttack } = kit.data.states;
     assert.equal(kick.image, heavyAttack.image);
     assert.equal(kick.frames, heavyAttack.frames);
-    assert.deepEqual(kick.frameAnchors, heavyAttack.frameAnchors,
-      'mesma arte ⇒ mesmas âncoras');
+    assert.equal(kick.frameWidth, heavyAttack.frameWidth);
+    assert.equal(kick.frameHeight, heavyAttack.frameHeight);
+    assert.equal(kick.anchorX, heavyAttack.anchorX, 'mesma arte ⇒ mesmo pivô');
+    assert.ok(!existsSync(assetPath('kick.png')),
+      'kick.png não deve existir: o kick reutiliza heavyAttack.png');
+  });
+
+  it('a escala do desenho deixa o conteúdo de pé no tamanho do Plasmo', () => {
+    assert.equal(kit.renderScale, 1);
+    assert.equal(kit.spriteScale, SABLE_SPRITE_SCALE);
+    assert.ok(Math.abs(SABLE_SPRITE_SCALE - 96 / 168) < 1e-12);
+  });
+
+  it('o pivô fica no eixo do corpo, não no centro da célula larga', () => {
+    for (const [name, s] of Object.entries(kit.data.states)) {
+      assert.ok(Number.isFinite(s.anchorX), `${name}: anchorX ausente`);
+      assert.ok(s.anchorX >= 0 && s.anchorX < s.frameWidth,
+        `${name}: pivô ${s.anchorX} fora da célula ${s.frameWidth}`);
+    }
+    // O braço estendido alarga a célula do soco médio para a direita; o corpo
+    // continua à esquerda do centro — o pivô precisa acompanhar o corpo.
+    const medium = kit.data.states.mediumAttack;
+    assert.ok(medium.anchorX < medium.frameWidth / 2);
   });
 });
 
@@ -113,6 +172,29 @@ describe('Sable — sincronia com ATTACKS (fórmula do Plasmo)', () => {
       'sem frame de pouso após o voo');
     assert.equal(SABLE_JUMP_ANIM.frames, kit.data.states.jump.frames,
       'frames do kit ≠ frames do estado jump');
+  });
+
+  it('pulo neutraliza a elevação desenhada: os pés seguem só a física', () => {
+    const jump = kit.data.states.jump;
+    assert.ok(Array.isArray(jump.frameOffsetsY), 'jump sem frameOffsetsY');
+    assert.equal(jump.frameOffsetsY.length, jump.frames, 'um offset por frame');
+    // Margens vazias abaixo dos pés, medidas por projeção alfa nas 5 poses
+    // (frame 0 = impulso no chão, 2 = ápice, 4 = pouso).
+    assert.deepEqual(jump.frameOffsetsY, [0, 26, 61, 22, 0]);
+
+    const animator = new SpriteAnimator({ fake: true }, kit.data);
+    animator.setState('jump');
+    const draws = [];
+    const ctx = {
+      save() {}, restore() {}, translate() {}, scale() {},
+      drawImage(...args) { draws.push(args); },
+    };
+    for (let i = 0; i < jump.frames; i++) {
+      animator.frameIndex = i;
+      animator.draw(ctx, 100, 200, 1, 1);
+      assert.equal(draws[i][6], -jump.frameHeight + jump.frameOffsetsY[i],
+        `frame ${i}: dy deve cancelar a elevação desenhada`);
+    }
   });
 
   it('block: reação com a MESMA duração do kit padrão (sem vantagem de recuperação)', () => {
