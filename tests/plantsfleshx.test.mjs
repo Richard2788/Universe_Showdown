@@ -6,8 +6,9 @@
  * de pixels. A fonte não tem meta.json: a grade (colunas × linhas) foi medida
  * por projeção alfa e é declarada por estado. Cada estado tem a própria
  * célula, um `anchorX` de corpo e um `groundOffset` para os pés caírem na
- * linha do chão. `PLANT_ATTACKS` altera SÓ o alcance (lutador de médio
- * alcance); dano, duração, janela ativa e knockback continuam os de ATTACKS.
+ * linha do chão. `PLANT_ATTACKS` usa as caixas de acerto por frame desenhadas
+ * nas folhas `*_fix.png` (alcance/janela ativa vêm delas); dano, duração,
+ * altura e knockback continuam os de ATTACKS.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -111,16 +112,68 @@ describe('Plantsfleshx — kit e campanha', () => {
     assert.ok(Math.abs(worldHeight - 113) < 1, `altura ${worldHeight} fora do alvo`);
   });
 
-  it('o médio alcance amplia SÓ o reach (dano/timing intactos)', () => {
-    for (const name of ['lightAttack', 'mediumAttack', 'heavyAttack', 'kick']) {
+  it('fraco/médio/forte usam as caixas por frame das folhas corrigidas', () => {
+    // Frames marcados em verde nas folhas *_fix.png (0-based).
+    const expected = {
+      lightAttack: { frames: [4, 5, 6], reach: 70.83 },
+      mediumAttack: { frames: [4, 5, 6, 7], reach: 70.83 },
+      heavyAttack: { frames: [5, 6, 7], reach: 65.96 },
+    };
+    for (const [name, contract] of Object.entries(expected)) {
       const own = PLANT_ATTACKS[name];
-      const base = ATTACKS[name];
-      assert.ok(own.reach > base.reach, `${name}: reach não aumentou`);
-      for (const key of ['duration', 'damage', 'activeStart', 'activeEnd',
-        'maxTargetY', 'height', 'blockstun', 'chip', 'knockback']) {
-        assert.equal(own[key], base[key], `${name}.${key} mudou (só reach deveria mudar)`);
+      const state = kit.data.states[name];
+      assert.equal(own.hitboxFrames.length, state.frames,
+        `${name}: hitboxFrames deve ter um índice por frame`);
+      const active = [];
+      for (let i = 0; i < own.hitboxFrames.length; i++) {
+        const box = own.hitboxFrames[i];
+        if (!box) continue;
+        active.push(i);
+        assert.ok(box.far > box.near, `${name}#${i}: caixa sem largura`);
+        assert.ok(box.top > box.bottom, `${name}#${i}: caixa sem altura`);
+      }
+      assert.deepEqual(active, contract.frames, `${name}: frames de hitbox errados`);
+      assert.equal(state.activeFrom, contract.frames[0],
+        `${name}: activeFrom deve ser o primeiro frame com caixa`);
+      assert.equal(state.activeTo, contract.frames.at(-1),
+        `${name}: activeTo deve ser o último frame com caixa`);
+      assert.ok(Math.abs(own.reach - contract.reach) < 0.01,
+        `${name}: reach ${own.reach} ≠ maior borda dianteira ${contract.reach}`);
+      // Só o alcance/janela mudam: dano e reação continuam os de ATTACKS.
+      for (const key of ['duration', 'damage', 'maxTargetY', 'height',
+        'blockstun', 'chip', 'knockback']) {
+        assert.equal(own[key], ATTACKS[name][key], `${name}.${key} mudou`);
       }
     }
+    // O chute não faz parte da correção: mantém o alcance simples do kit.
+    assert.equal(PLANT_ATTACKS.kick.hitboxFrames, undefined);
+    assert.equal(PLANT_ATTACKS.kick.reach, 104);
+  });
+
+  it('a caixa por frame decide o acerto real (não o reach do kit base)', () => {
+    const attacks = PLANT_ATTACKS;
+    const light = attacks.lightAttack;
+    const far = light.hitboxFrames[5].far; // frame 5 é o de maior alcance
+    const make = (x) => new Fighter(x, '#fff', 1, {
+      attacks,
+      hurtboxHalfWidth: kit.hurtbox.halfWidth,
+      hurtboxHeight: kit.hurtbox.height,
+    });
+    const attackAt = (a, d) => {
+      a.startAttack('lightAttack');
+      a.attack.elapsed = 5 * light.hitboxFrameTime - 1e-6;
+      a.update(DT, {}, d);
+    };
+    // Encostando 1 px na borda dianteira da caixa: acerta.
+    const near = make(300);
+    const hitTarget = make(300 + far + kit.hurtbox.halfWidth - 1);
+    attackAt(near, hitTarget);
+    assert.equal(hitTarget.health, 95);
+    // 1 px além da caixa: erra (o reach antigo de 96 ainda acertaria).
+    const miss = make(300);
+    const farTarget = make(300 + far + kit.hurtbox.halfWidth + 1);
+    attackAt(miss, farTarget);
+    assert.equal(farTarget.health, 100);
   });
 });
 

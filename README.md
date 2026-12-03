@@ -276,7 +276,7 @@ Universe_Showdown/
 - A defesa é direcional: segurar o recuo. A postura define o que é bloqueado.
 - A IA emite ações no mesmo formato do teclado/touch; o `Fighter` não sabe quem está controlando.
 - A simulação roda em passo fixo; a animação avança no mesmo passo, não no `requestAnimationFrame`.
-- Plasmo, Sable e Plantsfleshx usam uma atlas PNG por estado, com âncoras por frame/estado; o oponente sem kit usa uma atlas procedural placeholder. O Plantsfleshx aplica `PLANT_ATTACKS`, que mantém dano/timing e amplia só o alcance (lutador de médio alcance).
+- Plasmo, Sable e Plantsfleshx usam uma atlas PNG por estado, com âncoras por frame/estado; o oponente sem kit usa uma atlas procedural placeholder. O Plantsfleshx aplica `PLANT_ATTACKS`, cujos golpes fraco/médio/forte usam as caixas de acerto por frame das folhas `*_fix.png`; dano, duração, altura e knockback continuam os de `ATTACKS`.
 - O HUD é DOM; o Canvas desenha arena, lutadores e efeitos.
 
 Fontes de verdade:

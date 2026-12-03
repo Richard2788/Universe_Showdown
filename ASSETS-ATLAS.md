@@ -210,9 +210,9 @@ A fonte não declara a grade: colunas, linhas e células foram medidas por proje
 | `crouch` | `crouch.png` | 512 × 512 | 3 × 2 | 6 | 287 | 54 | 8 fps | Não | — |
 | `block` | `block.png` | 307,2 × 512 | 5 × 2 | 10 | 181,5 | 54 | `frameTime = 2/15` | Não | — |
 | `hit` | `hit.png` | 512 × 341,33 | 3 × 3 | 9 | 280,2 | 6 | 30 fps | Não | — |
-| `lightAttack` | `lightAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 234 | 25 | `frameTime = 0,28/12` | Não | 6–9 |
-| `mediumAttack` | `mediumAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 229 | 32 | `frameTime = 0,48/12` | Não | 6–8 |
-| `heavyAttack` | `heavyAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 235,2 | 24 | `frameTime = 0,72/12` | Não | 5–8 |
+| `lightAttack` | `lightAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 234 | 25 | `frameTime = 0,28/12` | Não | 4–6 |
+| `mediumAttack` | `mediumAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 229 | 32 | `frameTime = 0,48/12` | Não | 4–7 |
+| `heavyAttack` | `heavyAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 235,2 | 24 | `frameTime = 0,72/12` | Não | 5–7 |
 | `kick` | `mediumAttack.png` | 384 × 341,33 | 4 × 3 | 12 | 229 | 32 | `frameTime = 0,52/12` | Não | 3–8 |
 
 Observações:
@@ -222,7 +222,7 @@ Observações:
 - **Orientação:** as folhas nativas olham para a **esquerda** — o oposto do Plasmo e da Sable, que olham para a direita. `PLANT_DATA.meta.artFacing = -1` declara isso e o `SpriteAnimator` multiplica `face` pelo valor: com o oponente à direita (`face = -1`) a arte é desenhada como está (olhando para a esquerda); com o oponente à esquerda (`face = 1`) ela é espelhada. Sem esse ajuste o lutador ficava de costas para o adversário.
 - **Chão:** a fonte tem margem vazia abaixo dos pés, variável por folha. `groundOffset` (px da fonte) desloca o desenho para baixo no `SpriteAnimator.draw` (`-sh + groundOffset`), então os pés caem na linha do chão em vez de flutuarem. O valor é a mediana da margem; pequenas diferenças entre frames ficam abaixo de ~1 px no mundo.
 - `idle` usa o **primeiro frame do walk** (pose neutra) — a fonte não tem folha parada. `run` reutiliza o walk a 14 fps. `kick` reutiliza a arte do `mediumAttack` com o timing do chute de `ATTACKS`; não existe `kick.png`.
-- **Médio alcance:** `PLANT_ATTACKS` mantém dano, duração, janela ativa, altura, blockstun, chip e knockback de `ATTACKS`, ampliando **somente** o `reach` (leve 96, médio 118, forte 132, chute 104). O contrapeso é a hurtbox mais larga (meia-largura 52).
+- **Hitbox por frame:** fraco/médio/forte declaram `hitboxFrames` com a caixa desenhada em verde nas folhas `*_fix.png`. A caixa é convertida dos pixels da fonte para o mundo (mesma escala do desenho, incluindo `groundOffset`) e acompanha o membro que ataca: leve nos frames 4–6, médio 4–7 e forte 5–7. Dano, duração, altura, blockstun, chip e knockback continuam os de `ATTACKS`; `reach` guarda a maior borda dianteira (leve/médio 70,83, forte 65,96) para a CPU e o debug. O chute (arte do médio) mantém o alcance simples de 104.
 - `jump`: 8 frames no ar a 0,103 s = 0,824 s (voo medido da física ≈ 0,827 s) + 4 frames de pouso (`PLANT_JUMP_ANIM`, `airFrames: 8`).
 - `block`: 10 frames a 2/15 s = 1,333 s — **mesma duração total** do kit padrão (8 × 1/6 s), sem vantagem de recuperação.
 - `hit`: 9 frames a 30 fps = 0,3 s de hitstun.
@@ -277,7 +277,7 @@ Mapeamento atual (Plasmo):
 
 Sable (mesmos tempos de `ATTACKS`, menos frames por golpe): leve 1–1 (2 f × 0,14), médio 2–2 (4 f × 0,12), forte 1–2 (4 f × 0,18) e chute 1–2 (4 f × 0,13, arte do forte).
 
-Plantsfleshx (12 frames por golpe, `frameTime = duração/12`, `PLANT_ATTACKS` só muda o `reach`): leve 6–9, médio 6–8, forte 5–8 e chute 3–8 (arte do médio).
+Plantsfleshx (12 frames por golpe, `frameTime = duração/12`): leve 4–6, médio 4–7, forte 5–7 — os mesmos frames com caixa nas folhas `*_fix.png` — e chute 3–8 (arte do médio). Os golpes fraco/médio/forte usam `hitboxFrames` 2D; o chute continua no alcance simples.
 
 Quando o golpe for reajustado no combate, recalcular os índices aqui e em `Plasmo.js`/`Sable.js`/`Plantsfleshx.js`. O critério de aceite é: **o frame de contato visual coincide com a janela em que a hitbox causa dano**.
 
@@ -359,7 +359,7 @@ Validação: `tests/sable.test.mjs` confere, para cada estado, que o PNG existe,
 3. A grade (colunas × linhas), as células, o pivô (`anchorX`) e a margem dos pés (`groundOffset`) são declarados por estado em `src/characters/Plantsfleshx.js`; `PLANT_SPRITE_SCALE` calibra o desenho para ~113 px.
 4. Remove `kick.png` órfão (o kick usa a arte do `mediumAttack`).
 
-Validação: `tests/plantsfleshx.test.mjs` confere que cada PNG existe, que a largura/altura batem com `columns × frameWidth` e `rows × frameHeight`, que `frames = columns × rows` (exceto o idle de 1 frame), que `anchorX`/`groundOffset` estão dentro da célula, que `PLANT_ATTACKS` só altera o `reach` e que os timings batem com a janela ativa.
+Validação: `tests/plantsfleshx.test.mjs` confere que cada PNG existe, que a largura/altura batem com `columns × frameWidth` e `rows × frameHeight`, que `frames = columns × rows` (exceto o idle de 1 frame), que `anchorX`/`groundOffset` estão dentro da célula, que os frames de `hitboxFrames` são exatamente os frames marcados nas folhas, que o `reach` é a maior borda dianteira das caixas e que a caixa por frame decide o acerto real.
 
 ## 9. Placeholder, fallback e arte real
 

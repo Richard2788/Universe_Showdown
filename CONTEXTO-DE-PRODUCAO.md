@@ -500,7 +500,7 @@ Não há classe de máquina de estados explícita; as prioridades e transições
 
 - **Plasmo** (Player 01): arte real em PNG, uma atlas por estado, carregada de `public/assets/characters/plasmo/`.
 - **Sable** (adversária da fase 3): folhas nativas por estado, importadas como estão de `public/assets/characters/sable/`.
-- **Plantsfleshx** (adversário de médio alcance da fase 4): 8 folhas nativas por movimento, importadas como estão de `public/assets/characters/plantsfleshx/`, com grade/pivôs/`groundOffset` medidos e `reach` ampliado por `PLANT_ATTACKS`.
+- **Plantsfleshx** (adversário da fase 4): 8 folhas nativas por movimento, importadas como estão de `public/assets/characters/plantsfleshx/`, com grade/pivôs/`groundOffset` medidos e caixas de acerto por frame (`PLANT_ATTACKS`) para fraco/médio/forte.
 - **Oponente**: atlas procedural placeholder gerada em canvas, com a mesma grade 96 × 96 do template.
 - **Arena e cenário**: desenho procedural com camadas de parallax; sem PNG próprio, mas aceita **cenário transferido por fase** (envio ou `public/assets/phases/<fase>/stage.*`), desenhado em cover por cima do procedural.
 - **Efeitos**: impacto de bloqueio, escudo, faíscas e anel de choque do forte; marca de contato no frame ativo.

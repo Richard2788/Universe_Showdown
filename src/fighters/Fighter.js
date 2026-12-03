@@ -165,6 +165,44 @@ export class Fighter {
     return this.walking ? 'walk' : 'idle'; // andar é detectado pelo input
   }
 
+  /**
+   * Hitbox do frame atual do golpe, quando o kit declara caixas por frame
+   * (`hitboxFrames`, em px do mundo relativos ao centro e ao chão).
+   * Retorna undefined quando o kit usa só `reach` e null quando o frame atual
+   * não tem caixa (golpe não conecta nesse frame).
+   */
+  getAttackHitbox() {
+    const data = this.attack?.data;
+    const frames = data?.hitboxFrames;
+    if (!frames) return undefined;
+    const frameTime = data.hitboxFrameTime ?? data.duration / frames.length;
+    const index = Math.min(frames.length - 1,
+      Math.max(0, Math.floor(this.attack.elapsed / frameTime + 1e-9)));
+    return frames[index] ?? null;
+  }
+
+  /**
+   * O golpe conecta? Com caixa por frame, exige sobreposição 2D real entre a
+   * hitbox e a hurtbox do oponente (frame sem caixa não conecta); sem o
+   * sistema de caixas, mantém o alcance horizontal simples (`reach`).
+   */
+  attackConnects(opponent, { reach, hitbox }) {
+    if (hitbox === undefined) {
+      return Math.abs(opponent.x - this.x) < reach + opponent.hurtbox.halfWidth;
+    }
+    if (hitbox === null) return false;
+    const a = this.x + this.face * hitbox.near;
+    const b = this.x + this.face * hitbox.far;
+    const left = Math.min(a, b);
+    const right = Math.max(a, b);
+    const bodyLeft = opponent.x - opponent.hurtbox.halfWidth;
+    const bodyRight = opponent.x + opponent.hurtbox.halfWidth;
+    const bodyBottom = opponent.y;
+    const bodyTop = opponent.y + opponent.hurtbox.height;
+    return right > bodyLeft && left < bodyRight
+      && hitbox.top > bodyBottom && hitbox.bottom < bodyTop;
+  }
+
   /** O lutador está na janela de subida (levantando)? Golpes aqui são WS. */
   isRising() {
     return this.riseTimer > 0 && !this.crouch;
@@ -231,11 +269,13 @@ export class Fighter {
     if (this.attack) {
       this.attack.elapsed += dt;
       const { activeStart, activeEnd, reach, damage, maxTargetY, height, blockstun, chip, knockback } = this.attack.data;
-      // Acerto: distância horizontal dentro do alcance E oponente abaixo da
-      // altura máxima do golpe (pular esquiva; o forte alcança pulos baixos).
+      const hitbox = this.getAttackHitbox();
+      // Acerto: sobreposição com a hitbox do frame (ou alcance `reach` nos
+      // kits antigos) E oponente abaixo da altura máxima do golpe (pular
+      // esquiva; o forte alcança pulos baixos).
       if (!this.attackHit && this.attack.elapsed >= activeStart && this.attack.elapsed <= activeEnd
         && opponent.y < maxTargetY
-        && Math.abs(opponent.x - this.x) < reach + opponent.hurtbox.halfWidth) {
+        && this.attackConnects(opponent, { reach, hitbox })) {
         // Só o golpe alto (high) passa por cima de quem agacha (esquiva real,
         // sem contato — pode acertar se o alvo levantar).
         const whiffsOverCrouch = height === 'high' && opponent.crouch;

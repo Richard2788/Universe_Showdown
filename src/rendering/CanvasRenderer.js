@@ -185,10 +185,19 @@ export class CanvasRenderer {
     c.fillStyle = 'rgba(134,241,210,.15)';
     c.strokeStyle = '#86f1d2'; c.lineWidth = 1;
     c.strokeRect(f.x - hb.halfWidth, floor - hurtH, hurtW, hurtH);
-    // Hitbox do golpe ativo: metade das dimensões originais. A cor indica a
+    // Hitbox do golpe ativo: caixa por frame quando o kit declara
+    // `hitboxFrames`; senão, o alcance horizontal simples. A cor indica a
     // altura do golpe: high = rosa, low = ciano, mid = âmbar.
+    const hitbox = f.attack ? f.getAttackHitbox?.() : undefined;
     const reach = f.attack ? f.attack.data.reach : 0;
-    if (reach) {
+    if (hitbox) {
+      const a = f.x + f.face * hitbox.near;
+      const b = f.x + f.face * hitbox.far;
+      const height = f.attack.data.height;
+      c.strokeStyle = height === 'high' ? '#ff638c' : height === 'low' ? '#51e3e8' : '#ffd866';
+      c.strokeRect(Math.min(a, b), floor - hitbox.top,
+        Math.abs(b - a), hitbox.top - hitbox.bottom);
+    } else if (hitbox === undefined && reach) {
       const hitH = 40;
       const height = f.attack.data.height;
       c.strokeStyle = height === 'high' ? '#ff638c' : height === 'low' ? '#51e3e8' : '#ffd866';

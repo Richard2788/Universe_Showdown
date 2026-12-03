@@ -68,7 +68,7 @@ export const ROSTER = {
     data: PLANT_DATA,
     folder: 'plantsfleshx',
     cacheBust: '?v=20261130-plantsfleshx-raw',
-    // Médio alcance: só o reach muda em relação a ATTACKS (ver PLANT_ATTACKS).
+    // Hitboxes por frame dos golpes fraco/médio/forte (ver PLANT_ATTACKS).
     attacks: PLANT_ATTACKS,
     jumpAnim: PLANT_JUMP_ANIM,
     blockAnim: PLANT_BLOCK_ANIM,

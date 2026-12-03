@@ -100,7 +100,7 @@ Arquivos em `public/assets/characters/plantsfleshx/` (8 folhas nativas, células
 
 Dados de runtime: `src/characters/Plantsfleshx.js` (grade, pivôs, `groundOffset`, escala e `PLANT_ATTACKS`); kit em `src/characters/roster.js`.
 
-**Origem conhecida:** spritesheets PNG com fundo transparente (uma folha por movimento, **sem** `meta.json`) de **arte autoral do projeto** (confirmado pelo autor em 2026-11-30), fornecidas a partir de uma pasta externa ao repositório (`plantshx_nobg`); importadas **como estão** por `scripts/import-plantsfleshx.ps1` (sem recorte/reescala de pixels). A grade foi medida por projeção alfa e é declarada em `Plantsfleshx.js`. O alcance maior (`PLANT_ATTACKS`) é decisão de design do personagem, não alteração da arte.
+**Origem conhecida:** spritesheets PNG com fundo transparente (uma folha por movimento, **sem** `meta.json`) de **arte autoral do projeto** (confirmado pelo autor em 2026-11-30), fornecidas a partir de uma pasta externa ao repositório (`plantshx_nobg`); importadas **como estão** por `scripts/import-plantsfleshx.ps1` (sem recorte/reescala de pixels). A grade foi medida por projeção alfa e é declarada em `Plantsfleshx.js`. As caixas de acerto por frame (`PLANT_ATTACKS`) foram medidas das marcações verdes nas folhas de referência `*_fix.png`; nenhum pixel da arte foi alterado.
 
 **O que ainda falta registrar:**
 
