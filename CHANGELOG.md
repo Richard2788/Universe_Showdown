@@ -55,13 +55,14 @@ Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 
 ### Corrigido
 
+- **CPU do Plantsfleshx não usava o ataque forte (2026-12-08):** o forte tem `reach` 65,96 — MENOR que o leve/médio (70,83) — porque a caixa por frame cobre só o contato real da garra. A IA aproximava até o alcance do leve e, parada ali, filtrava o forte em `pickAttack` (distante demais), sobrando chute/leve. Agora `shouldStepIn()` detecta quando o forte está no pool mas ainda não alcança e a CPU fecha a distância até o alcance do próprio forte (`stepIn`, chance por perfil: fácil 0,15 · médio 0,4 · difícil 0,4 · elite 0,6 · lendário 0,65). No sorteio simulado de 30 s, o forte passou de 0 para 8–12 usos; kits onde o forte é o mais longo (ATTACKS padrão, 96) mantêm o comportamento anterior. Contrato em `tests/plantsfleshx.test.mjs` (step-in, limites e sorteio do forte).
 - **Hitstun real (2026-12-01):** `Fighter.update` passou a tratar `hitTimer` como stun nas MESMAS portas do blockstun — não andar, não agachar, não pular e não iniciar golpe durante os 0,3 s de reação ao dano. O knockback continua deslizando (física fora do ramo de ações) e o buffer de 0,1 s segue valendo perto do fim do stun. Antes, leve/médio (sem knockback) não tiravam o controle do atingido, que podia andar e revidar imediatamente. Contrato em `tests/hitstun.test.mjs`.
 - **Idle correto com ações parciais (2026-12-01):** `moving` passou a comparar `Boolean(actions.left) !== Boolean(actions.right)`. O `InputManager` só cria a chave da ação usada, então soltar a direção deixava `{ right: false }` com `left` undefined — `undefined !== false` ligava `walking` e o personagem "andava no lugar" no idle. Contrato em `tests/locomotion.test.mjs`.
 - **Dependência `node` removida (2026-12-01):** o pacote `node@27.0.0-alpha.0.1.1` estava em `dependencies` (binário de ~154 MB com `preinstall`), conflitando com `engines.node >=20.19.0` e arriscando o `npm ci` do deploy. Ficou apenas `sat` (mantido, reservado para a futura integração SAT); `npm ci` limpo revalidado (15 pacotes, `node_modules` de 214 MB → 22 MB).
 
 ### Verificado
 
-- `npm test`: **207 checks aprovados**, 48 suítes (19 arquivos), 0 falhas — inclui os contratos novos de hitstun (`tests/hitstun.test.mjs`, 8 checks) e de ações parciais do input (`tests/locomotion.test.mjs`, 2 checks); `npm run build` concluída sem erro e `npm ci` revalidado em instalação limpa.
+- `npm test`: **215 checks aprovados**, 49 suítes (19 arquivos), 0 falhas — inclui os contratos de hitstun (`tests/hitstun.test.mjs`, 8 checks), de ações parciais do input (`tests/locomotion.test.mjs`, 2 checks), da fonte de assets (`tests/phase-assets.test.mjs`) e do forte/step-in do Plantsfleshx (`tests/plantsfleshx.test.mjs`); `npm run build` concluída sem erro e `npm ci` revalidado em instalação limpa.
 - Smoke visual no Chrome headless (`?enemy=plantsfleshx&debug=1`): kit carregado (11 folhas), fase 4 `PLANTSFLESHX` (vida 140, hurtbox 52 × 125), alcances 96/118/132/104, chip `PLANTS` no menu e partida rápida mapeando para `plantsfleshx` — 0 erros de console.
 
 ## [2026-11-24] — Pulo travado e bloqueio clássico da CPU

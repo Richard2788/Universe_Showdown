@@ -36,6 +36,14 @@ const RISE_PUNISH_ORDER = ['kick', 'lightAttack', 'mediumAttack', 'heavyAttack']
 // reage com defesa tradicional.
 const BLOCK_RANGE = 140;
 
+/**
+ * Chance de a CPU fechar a distância antes de atacar quando o golpe FORTE
+ * está no pool mas ainda não alcança (ex.: Plantsfleshx, cujo forte tem
+ * reach menor que leve/médio). Ajuda a IA a usar o golpe mais forte em vez
+ * de depender só do chute de alcance maior. Perfis podem sobrescrever.
+ */
+const DEFAULT_STEP_IN_CHANCE = 0.4;
+
 export const DIFFICULTIES = {
   facil: {
     label: 'FÁCIL',
@@ -46,6 +54,7 @@ export const DIFFICULTIES = {
     pauseChance: 0.35,       // chance de pausar (fica parado) ao decidir
     jumpChance: 0.05,        // chance de pular para fechar distância
     runDistance: 200,        // reduzido de 250 para permitir caminhada mais próxima
+    stepInChance: 0.15,      // chance de fechar p/ usar o forte quando ele é curto
     punish: false,           // pune hitstun/recuperação do oponente?
     allowedAttacks: ['lightAttack', 'kick'],
     weights: { lightAttack: 3, kick: 1 },
@@ -59,6 +68,7 @@ export const DIFFICULTIES = {
     pauseChance: 0.2,
     jumpChance: 0.08,
     runDistance: 130,        // reduzido de 220 para permitir caminhada mais próxima
+    stepInChance: 0.3,       // chance de fechar p/ usar o forte quando ele é curto
     punish: false,
     allowedAttacks: ['lightAttack', 'mediumAttack', 'kick'],
     weights: { lightAttack: 3, mediumAttack: 2, kick: 1.5 },
@@ -72,6 +82,7 @@ export const DIFFICULTIES = {
     pauseChance: 0.08,
     jumpChance: 0.12,
     runDistance: 130,        // reduzido de 170 para permitir caminhada mais próxima
+    stepInChance: 0.4,       // chance de fechar p/ usar o forte quando ele é curto
     punish: true,
     allowedAttacks: ['lightAttack', 'mediumAttack', 'heavyAttack', 'kick'],
     weights: { lightAttack: 3, mediumAttack: 2, heavyAttack: 1.2, kick: 1.5 },
@@ -88,6 +99,7 @@ export const DIFFICULTIES = {
     pauseChance: 0.04,
     jumpChance: 0.14,
     runDistance: 120,
+    stepInChance: 0.6,       // elite fecha mais para usar o forte curto
     punish: true,
     allowedAttacks: ['lightAttack', 'mediumAttack', 'heavyAttack', 'kick'],
     weights: { lightAttack: 3, mediumAttack: 2, heavyAttack: 1.8, kick: 1.6 },
@@ -101,6 +113,7 @@ export const DIFFICULTIES = {
     pauseChance: 0.02,
     jumpChance: 0.16,
     runDistance: 110,
+    stepInChance: 0.65,      // lendário também fecha para o forte curto
     punish: true,
     allowedAttacks: ['lightAttack', 'mediumAttack', 'heavyAttack', 'kick'],
     weights: { lightAttack: 3, mediumAttack: 2, heavyAttack: 2.2, kick: 1.8 },
@@ -179,6 +192,20 @@ export class CPUController {
       range = Math.max(range, this.rangeOf(name));
     }
     return range;
+  }
+
+  /**
+   * Vale fechar a distância antes de atacar? Só quando o FORTE está no pool
+   * e ainda não alcança, embora outro golpe (ex.: chute) alcance. Isso
+   * acontece no Plantsfleshx (reach 65,96 do forte < 70,83 do leve/médio):
+   * parado no alcance do leve, o forte nunca entrava no pool de
+   * `pickAttack` e a CPU só usava chute/leve. Em kits onde o forte é o mais
+   * longo (ATTACKS padrão: 96), isto é sempre falso — comportamento intacto.
+   */
+  shouldStepIn(dist) {
+    const pool = this.attackPool();
+    if (!pool.includes('heavyAttack')) return false;
+    return dist > this.rangeOf('heavyAttack') && dist <= this.bestRange();
   }
 
   /** Sorteia um golpe permitido cujo alcance cobre a distância atual. */
@@ -292,7 +319,13 @@ export class CPUController {
     this.thinkTimer -= dt;
     if (!defending && this.thinkTimer <= 0) {
       this.thinkTimer = this.rand(p.think);
-      if (o.y < 90 && dist <= this.bestRange() && Math.random() < p.aggression) {
+      // Forte curto fora de alcance: com chance do perfil, fecha a distância
+      // antes de atacar para que o forte entre nas opções de `pickAttack`.
+      if (this.shouldStepIn(dist) && Math.random() < (p.stepInChance ?? DEFAULT_STEP_IN_CHANCE)) {
+        this.intent = 'stepIn';
+        this.intentTimer = this.rand(p.think) + 0.15;
+        this.stateName = 'step-in';
+      } else if (o.y < 90 && dist <= this.bestRange() && Math.random() < p.aggression) {
         const name = this.pickAttack(dist);
         if (name) {
           a[name] = true;
@@ -322,6 +355,13 @@ export class CPUController {
           if (dir > 0) a.right = true; else a.left = true;
           // Longe o bastante, corre para encurtar a distância.
           a.run = dist > (p.runDistance ?? 220);
+        }
+        break;
+      case 'stepIn':
+        // Fecha só até o alcance do FORTE (golpe curto). Assim ele entra no
+        // pool de `pickAttack` na próxima decisão sem inventar alcance.
+        if (dist > this.rangeOf('heavyAttack')) {
+          if (dir > 0) a.right = true; else a.left = true;
         }
         break;
       case 'retreat':

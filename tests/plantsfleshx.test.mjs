@@ -21,6 +21,7 @@ import {
   PLANT_SPRITE_SCALE, PLANT_ATTACKS, PLANT_JUMP_ANIM, PLANT_BLOCK_ANIM,
 } from '../src/characters/Plantsfleshx.js';
 import { SpriteAnimator } from '../src/rendering/SpriteAnimator.js';
+import { CPUController } from '../src/ai/CPUController.js';
 import { DT } from './helpers.mjs';
 
 const kit = ROSTER.plantsfleshx;
@@ -235,6 +236,62 @@ describe('Plantsfleshx — sincronia com PLANT_ATTACKS', () => {
       `reação do Plantsfleshx (${plant} s) ≠ reação padrão (${padrao} s)`);
     assert.equal(PLANT_BLOCK_ANIM.frames, kit.data.states.block.frames,
       'frames do kit ≠ frames do estado block');
+  });
+});
+
+describe('Plantsfleshx — CPU e ataque forte', () => {
+  /** CPU do Plantsfleshx (fase 4, perfil elite) contra um alvo padrão. */
+  const plantCpu = (opponentX = 500) => {
+    const plant = new Fighter(300, '#7ee081', 1, {
+      attacks: PLANT_ATTACKS,
+      hurtboxHalfWidth: kit.hurtbox.halfWidth,
+    });
+    const opponent = new Fighter(opponentX, '#fff', -1, { hurtboxHalfWidth: 48 });
+    return { plant, opponent, cpu: new CPUController(plant, opponent, 'elite') };
+  };
+
+  it('o forte tem MENOS alcance que leve/médio (por isso a IA antiga não o usava)', () => {
+    assert.ok(PLANT_ATTACKS.heavyAttack.reach < PLANT_ATTACKS.lightAttack.reach);
+    assert.ok(PLANT_ATTACKS.heavyAttack.reach < PLANT_ATTACKS.mediumAttack.reach);
+  });
+
+  it('o step-in só fecha quando o forte curto ainda não alcança', () => {
+    const { cpu } = plantCpu(430); // 130 px: o chute alcança, o forte (≈112) não
+    const heavyRange = cpu.rangeOf('heavyAttack');
+    assert.equal(cpu.shouldStepIn(130), true);
+    assert.equal(cpu.shouldStepIn(heavyRange), false, 'já no alcance do forte não precisa fechar');
+    assert.equal(cpu.shouldStepIn(cpu.bestRange() + 1), false,
+      'fora do alcance de qualquer golpe é aproximação normal, não step-in');
+    assert.ok(cpu.bestRange() > heavyRange, 'o chute continua sendo o teto de alcance');
+  });
+
+  it('decidindo step-in, anda até o alcance do forte em vez de atacar de longe', () => {
+    const { cpu } = plantCpu(430);
+    cpu.thinkTimer = 0;
+    const original = Math.random;
+    Math.random = () => 0; // step-in garantido e timers mínimos
+    let a;
+    try {
+      a = cpu.update(DT);
+    } finally {
+      Math.random = original;
+    }
+    assert.equal(cpu.stateName, 'step-in');
+    assert.equal(a.right, true, 'fecha na direção do oponente');
+    assert.equal(a.heavyAttack, false, 'fechar não é atacar');
+  });
+
+  it('no alcance do forte, o sorteio inclui o forte', () => {
+    const { cpu } = plantCpu(430);
+    // Sorteio determinístico: peso 1,8 do forte fica entre leve+médio e chute.
+    // (0,7 × total 8,4 = 5,88 → depois de 3 do leve e 2 do médio, cai no forte.)
+    const original = Math.random;
+    Math.random = () => 0.7;
+    try {
+      assert.equal(cpu.pickAttack(cpu.rangeOf('heavyAttack')), 'heavyAttack');
+    } finally {
+      Math.random = original;
+    }
   });
 });
 
