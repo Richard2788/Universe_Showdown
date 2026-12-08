@@ -408,14 +408,15 @@ src/characters/Plasmo.js            dados da arte real do Plasmo
 src/characters/Sable.js             dados da arte real da Sable
 src/characters/Plantsfleshx.js       dados da arte real do Plantsfleshx (e PLANT_ATTACKS)
 src/rendering/SpriteAnimator.js     controle de frames, âncoras e drawImage
-src/assets/PhaseAssets.js           cenário/música por fase (carga/precedência)
+src/assets/PhaseAssets.js           assets originais/customizados (carga/precedência/fonte)
 src/assets/PhaseMusic.js            loop, pausa no menu e mudo da música
-src/ui/PhaseAssetsPanel.js          painel de envio no menu
+src/ui/PhaseAssetsPanel.js          abas ORIGINAIS/CUSTOMIZADOS no menu
 public/assets/characters/knight/    knight.json (template; sem PNG)
 public/assets/characters/plasmo/    PNG + JSON por estado
 public/assets/characters/sable/     folhas nativas por estado (importadas)
 public/assets/characters/plantsfleshx/ folhas nativas por movimento (importadas)
-public/assets/phases/<fase>/        stage.png + music.mp3 (transferência; ver LEIA-ME.txt)
+public/assets/phases/<personagem>/  stage.* + music.* originais (ver LEIA-ME.txt)
+public/assets/phases/custom/<personagem>/  stage.* + music.* customizados (opcional)
 scripts/convert-texturepacker.mjs   conversão cross-platform de atlas
 scripts/extract-plasmo.ps1          extração/normalização (Windows)
 scripts/import-sable.ps1            cópia byte a byte das folhas da Sable
@@ -437,22 +438,24 @@ Ao alterar qualquer sprite ou janela de golpe:
 
 Os assets de fase **não são sprites** — são um cenário (imagem) e uma música por fase da campanha, transferidos pelo jogador ou versionados na pasta. Quem define a leitura é `src/assets/PhaseAssets.js`.
 
-### 14.1 Convenção da pasta
+### 14.1 Convenção das pastas
 
 ```text
-public/assets/phases/<fase>/stage.png   # ou .jpg / .jpeg / .webp
-public/assets/phases/<fase>/music.mp3   # ou .ogg / .m4a / .wav
+public/assets/phases/<personagem>/stage.png   # original fixo (ou .jpg / .jpeg / .webp)
+public/assets/phases/<personagem>/music.mp3   # original fixo (ou .ogg / .m4a / .wav)
+public/assets/phases/custom/<personagem>/stage.png  # custom copiado à mão
+public/assets/phases/custom/<personagem>/music.mp3  # custom copiado à mão
 ```
 
-Ids de fase aceitos: `sentinela`, `volt`, `sable`, `plantsfleshx`, `omega` (os ids de `PHASES` em `src/config/match.js`). O primeiro candidato encontrado na ordem de `STAGE_CANDIDATES`/`MUSIC_CANDIDATES` vence. `public/assets/phases/LEIA-ME.txt` documenta a convenção para quem for copiar arquivos.
+Ids aceitos: `plasmo`, `volt`, `sable`, `plantsfleshx`, `sentinela`, `omega`. O primeiro candidato encontrado na ordem de `STAGE_CANDIDATES`/`MUSIC_CANDIDATES` vence. `public/assets/phases/LEIA-ME.txt` e `public/assets/phases/custom/LEIA-ME.txt` documentam as convenções.
 
 ### 14.2 Precedência e ciclo de vida
 
-1. **Envio na interface** (IndexedDB do navegador, store `phase-assets`) — sobrepõe a pasta; `REMOVER` no painel volta ao passo 2.
-2. **Pasta** `public/assets/phases/<fase>/` — versionada com o repositório.
-3. **Padrão** — cenário procedural (`drawDefaultBackdrop`) e silêncio.
+1. **Modo ORIGINAL** (padrão do jogo): somente `public/assets/phases/<personagem>/`; o envio da interface é ignorado.
+2. **Modo CUSTOM** (menu): envio da interface (IndexedDB) → pasta `public/assets/phases/custom/<personagem>/` → pasta original como fallback.
+3. **Padrão** — cenário procedural (`drawDefaultBackdrop`) e silêncio quando não há arquivo nenhum.
 
-Detalhes: envio corrompido cai para a pasta; blob URLs são revogadas no `refresh`; o HEAD de prova ignora `text/html` (SPA fallback responderia 200 para caminho inexistente). O cenário é desenhado com `coverRect` (cover de 960 × 540, sem deformar) e a linha do chão continua em `y = 420` — os pés dos lutadores não mudam de lugar.
+A fonte ativa é global e persistida em `us.assets.source`. Detalhes: envio corrompido cai para as pastas; blob URLs são revogadas no `refresh`; o HEAD de prova ignora `text/html` (SPA fallback responderia 200 para caminho inexistente). O cenário é desenhado com `coverRect` (cover de 960 × 540, sem deformar) e a linha do chão continua em `y = 420` — os pés dos lutadores não mudam de lugar.
 
 ### 14.3 Onde entra no desenho
 

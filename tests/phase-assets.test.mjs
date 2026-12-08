@@ -17,15 +17,17 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PHASES_DIR, STAGE_CANDIDATES, MUSIC_CANDIDATES,
-  phaseAssetPath, coverRect, safePhaseId, fileExtension,
+  phaseAssetPath, customPhaseAssetPath, coverRect, safePhaseId, fileExtension,
   isStageFile, isMusicFile, fileError, phaseForCharacter,
   defaultProbeAudio, MemoryPhaseStore, PhaseAssets,
+  ORIGINAL_SOURCE, CUSTOM_SOURCE, ASSET_SOURCE_KEY,
+  isAssetSource, readAssetSource, writeAssetSource,
 } from '../src/assets/PhaseAssets.js';
 import { PhaseMusic, MUSIC_VOLUME, MUSIC_MUTED_KEY } from '../src/assets/PhaseMusic.js';
 import { PHASES } from '../src/config/match.js';
 
 /** Ambiente falso: arquivos da "pasta" + store em memória + blob URLs falsas. */
-function fakeEnv({ folder = [], brokenUploads = false } = {}) {
+function fakeEnv({ folder = [], brokenUploads = false, source } = {}) {
   const folderSet = new Set(folder);
   const store = new MemoryPhaseStore();
   const revoked = [];
@@ -33,6 +35,7 @@ function fakeEnv({ folder = [], brokenUploads = false } = {}) {
   const exists = (url) => (url.startsWith('blob:') ? !brokenUploads : folderSet.has(url));
   const assets = new PhaseAssets({
     store,
+    source,
     loadImage: async (url) => (exists(url) ? { src: url } : null),
     probeAudio: async (url) => (exists(url) ? true : null),
     createObjectURL: (blob) => {
@@ -220,8 +223,78 @@ describe('PhaseAssets — precedência: envio > pasta > procedural', () => {
     assert.equal(describe.stage.source, 'upload');
     assert.equal(describe.stage.name, 'arena.png');
     assert.equal(describe.stage.src, 'blob:arena.png');
+    assert.equal(describe.stage.origin, CUSTOM_SOURCE);
     assert.equal(describe.music.source, 'folder');
     assert.equal(describe.music.src, '/assets/phases/sable/music.mp3');
+    assert.equal(describe.music.origin, ORIGINAL_SOURCE);
+    assert.equal(describe.music.fallback, true, 'custom sem arquivo cai no original');
+  });
+
+  it('modo original ignora o envio da interface e usa só a pasta versionada', async () => {
+    const { assets } = fakeEnv({
+      folder: ['/assets/phases/sable/stage.png', '/assets/phases/sable/music.mp3'],
+      source: ORIGINAL_SOURCE,
+    });
+    await assets.setOverride('sable', 'stage', { name: 'custom.png', type: 'image/png' });
+
+    const resolved = await assets.resolve('sable');
+    assert.equal(resolved.stage.source, 'folder');
+    assert.equal(resolved.stage.origin, ORIGINAL_SOURCE);
+    assert.equal(resolved.stage.name, 'stage.png');
+    assert.equal(resolved.stage.fallback, false);
+    assert.equal(resolved.music.name, 'music.mp3');
+
+    const customView = await assets.describe('sable', CUSTOM_SOURCE);
+    assert.equal(customView.stage.source, 'upload', 'a visão custom ainda enxerga o envio');
+    assert.equal(customView.stage.origin, CUSTOM_SOURCE);
+  });
+
+  it('modo custom usa a pasta custom e cai para o original quando falta', async () => {
+    const { assets } = fakeEnv({
+      source: CUSTOM_SOURCE,
+      folder: [
+        customPhaseAssetPath('plantsfleshx', 'stage.jpg'),
+        customPhaseAssetPath('plantsfleshx', 'music.mp3'),
+        '/assets/phases/plantsfleshx/stage.jpg',
+        '/assets/phases/sable/stage.jpg',
+      ],
+    });
+
+    const resolved = await assets.resolve('plantsfleshx');
+    assert.equal(resolved.stage.origin, CUSTOM_SOURCE);
+    assert.equal(resolved.stage.src, '/assets/phases/custom/plantsfleshx/stage.jpg');
+    assert.equal(resolved.stage.fallback, false);
+    assert.equal(resolved.music.origin, CUSTOM_SOURCE);
+    assert.equal(resolved.music.fallback, false);
+
+    // Sem custom, o original continua tocando como fallback.
+    const sable = await assets.resolve('sable');
+    assert.equal(sable.stage.origin, ORIGINAL_SOURCE);
+    assert.equal(sable.stage.fallback, true);
+    assert.equal(sable.stage.name, 'stage.jpg');
+  });
+
+  it('setSource troca a fonte, persiste e valida valores desconhecidos', () => {
+    const values = new Map();
+    const storage = {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: (key) => values.delete(key),
+    };
+    const assets = new PhaseAssets({ store: new MemoryPhaseStore(), storage });
+
+    assert.equal(assets.source, CUSTOM_SOURCE, 'padrão do módulo preserva o contrato antigo');
+    assert.equal(assets.setSource(ORIGINAL_SOURCE), ORIGINAL_SOURCE);
+    assert.equal(values.get(ASSET_SOURCE_KEY), ORIGINAL_SOURCE);
+    assert.equal(readAssetSource(storage), ORIGINAL_SOURCE);
+    assert.equal(assets.setSource('invalida'), CUSTOM_SOURCE, 'valor inválido volta ao padrão');
+    assert.equal(isAssetSource('original'), true);
+    assert.equal(isAssetSource('custom'), true);
+    assert.equal(isAssetSource('outra'), false);
+
+    writeAssetSource(storage, ORIGINAL_SOURCE);
+    assert.equal(new PhaseAssets({ store: new MemoryPhaseStore(), storage }).source,
+      ORIGINAL_SOURCE, 'nova instância lê a fonte salva');
   });
 
   it('música da pasta: HEAD 200/text-html (SPA fallback) não conta como áudio', async () => {
@@ -268,6 +341,7 @@ describe('PhaseAssets — precedência: envio > pasta > procedural', () => {
     try {
       const assets = new PhaseAssets({
         store: new MemoryPhaseStore(),
+        source: ORIGINAL_SOURCE,
         loadImage: async () => null,
         probeAudio: defaultProbeAudio,
       });

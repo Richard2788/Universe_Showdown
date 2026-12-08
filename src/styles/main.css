@@ -93,6 +93,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .menu-start:hover{filter:brightness(1.2)}
 .menu-start.primary{background:linear-gradient(90deg,var(--cyan),#86f1d2);color:#06231f;border-color:transparent}
 .menu-hint{margin:0;font-size:8px;letter-spacing:.14em;color:var(--muted)}
+.menu-assets-source{display:flex;flex-direction:column;gap:6px}
+.menu-source{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.menu-source button{border:1px solid #29344c;background:#131c31;color:var(--muted);border-radius:10px;padding:10px 6px;font:700 10px Inter,ui-sans-serif,sans-serif;letter-spacing:.1em;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.menu-source button:hover{color:#fff}
+.menu-source button.is-selected{border-color:var(--cyan);color:var(--cyan);background:#0f2430}
 /* Fases da campanha: 5 chips compactos com nome e perfil. */
 .menu-phases{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .menu-phases span{display:block;border:1px solid #29344c;border-radius:8px;padding:6px 3px;font-size:6px;letter-spacing:.06em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -232,6 +237,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .assets-card h2{margin:0;font-size:18px;letter-spacing:.1em}
 .assets-card h2::after{content:'';display:block;width:44px;height:2px;margin:10px auto 0;background:var(--cyan)}
 .assets-list{display:flex;flex-direction:column;gap:8px;text-align:left}
+.asset-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.asset-tabs button{border:1px solid #29344c;background:#131c31;color:var(--muted);border-radius:10px;padding:10px 6px;font:700 10px Inter,ui-sans-serif,sans-serif;letter-spacing:.1em;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.asset-tabs button:hover{color:#fff}
+.asset-tabs button.is-selected{border-color:var(--cyan);color:var(--cyan);background:#0f2430}
+.asset-mode-hint{margin:0;font-size:8px;line-height:1.5;letter-spacing:.04em;color:var(--muted)}
+.asset-list-rows{display:flex;flex-direction:column;gap:8px}
 .asset-row{border:1px solid #29344c;border-radius:12px;background:#0d1526;padding:10px}
 .asset-row-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:8px}
 .asset-row-head b{font-size:10px;letter-spacing:.12em;color:#fff}
@@ -242,8 +253,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .asset-slot-kind{font-size:8px;letter-spacing:.16em;color:var(--muted)}
 .asset-slot-status{font-size:9px;color:#c3cbe0;word-break:break-word}
 .asset-slot-status em{font-style:normal;font-size:7px;letter-spacing:.12em;padding:2px 5px;border-radius:99px;margin-right:4px;background:#22304a;color:var(--muted)}
+.asset-slot-status small{font-size:7px;color:var(--muted)}
 .asset-slot-status em.is-upload{background:#123528;color:#86f1d2}
 .asset-slot-status em.is-folder{background:#2a2410;color:#ffd866}
+.asset-slot-status em.is-original{background:#2a2410;color:#ffd866}
+.asset-slot-status em.is-custom{background:#25203a;color:#b9a7ff}
 .asset-slot-status em.is-error{background:#3a1420;color:#ff8eaa}
 .asset-path{font-size:7px;letter-spacing:.04em;color:#6d7a99;word-break:break-all}
 .asset-slot-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}

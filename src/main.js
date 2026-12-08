@@ -66,18 +66,44 @@ if (phasesBox) {
   )).join('');
 }
 
-// ── Cenário e música por fase (transferência de arquivos) ──
-// Painel de envio (IndexedDB) + leitura da pasta public/assets/phases/<fase>/.
+// ── Cenário e música por fase (originais × customizados) ──
+// Painel de envio (IndexedDB) + leitura da pasta public/assets/phases/.
+// A fonte ativa é global e persistida; o menu principal e as abas do painel
+// ficam sincronizados.
 const assetsOverlay = document.querySelector('#assets-overlay');
 const assetsPanel = new PhaseAssetsPanel(document.querySelector('#assets-list'), game.phaseAssets, {
   onChange: (phaseId) => game.refreshPhaseAssets(phaseId).catch((error) => {
     console.warn('[Universe Showdown] recarga dos assets da fase falhou:', error);
   }),
+  onModeChange: (source) => applyAssetSource(source, { updatePanel: false }),
 });
 assetsPanel.mount();
 
+const sourceButtons = [...document.querySelectorAll('#menu-source [data-source]')];
+
+function syncSourceUI(source) {
+  for (const button of sourceButtons) {
+    const active = button.dataset.source === source;
+    button.classList.toggle('is-selected', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+}
+
+function applyAssetSource(source, { updatePanel = true } = {}) {
+  const active = game.setAssetSource(source);
+  syncSourceUI(active);
+  if (updatePanel) assetsPanel.setMode(active, { apply: false }).catch(() => {});
+  return active;
+}
+
+sourceButtons.forEach((button) => {
+  button.addEventListener('click', () => applyAssetSource(button.dataset.source));
+});
+syncSourceUI(game.phaseAssets.source);
+
 function openAssets() {
   assetsOverlay.classList.add('is-open');
+  assetsPanel.setMode(game.phaseAssets.source, { apply: false }).catch(() => {});
   assetsPanel.refresh().catch(() => {});
 }
 

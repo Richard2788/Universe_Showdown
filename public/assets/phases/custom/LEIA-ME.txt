@@ -1,0 +1,19 @@
+CENÁRIOS E MÚSICAS CUSTOMIZADOS — Universe Showdown
+===================================================
+
+Coloque os arquivos customizados aqui, por personagem/fase:
+
+  public/assets/phases/custom/plasmo/stage.png        +  music.mp3
+  public/assets/phases/custom/volt/music.mp3          (só música)
+  public/assets/phases/custom/sable/stage.png         +  music.mp3
+  public/assets/phases/custom/plantsfleshx/stage.jpg  +  music.mp3
+  public/assets/phases/custom/sentinela/...           (opcional)
+  public/assets/phases/custom/omega/...               (opcional)
+
+Também é possível enviar pela interface: menu → CENÁRIO E MÚSICA DAS FASES
+→ aba CUSTOMIZADOS. O envio fica no IndexedDB deste navegador e tem
+precedência sobre esta pasta.
+
+No menu principal, o seletor ORIGINAIS / CUSTOMIZADOS troca a fonte usada na
+partida. No modo CUSTOMIZADOS, se não houver arquivo customizado, o original
+é usado como fallback.

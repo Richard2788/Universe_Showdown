@@ -1,38 +1,46 @@
-CENÁRIO E MÚSICA POR FASE — Universe Showdown
-==============================================
+CENÁRIO E MÚSICA — Universe Showdown
+====================================
 
-Coloque os arquivos de cada fase nestas pastas (crie a pasta com o id da fase):
+O jogo tem DUAS fontes, escolhidas no menu (ORIGINAIS / CUSTOMIZADOS):
 
-  public/assets/phases/sentinela/stage.png     +  music.mp3
-  public/assets/phases/volt/stage.png          +  music.mp3
+1) ORIGINAIS (fixos, versionados)
+----------------------------------
+  public/assets/phases/plasmo/stage.png       +  music.mp3
+  public/assets/phases/volt/music.mp3          (Volt/Sukamura: só música)
   public/assets/phases/sable/stage.png         +  music.mp3
-  public/assets/phases/plantsfleshx/stage.png   +  music.mp3
-  public/assets/phases/omega/stage.png         +  music.mp3
+  public/assets/phases/plantsfleshx/stage.jpg  +  music.mp3
+
+  Os originais NÃO são sobrescritos pelo envio da interface. Eles são usados
+  na campanha (fase do personagem) e na partida rápida (arena do jogador
+  Plasmo quando não há oponente com kit).
+
+2) CUSTOMIZADOS (separados)
+----------------------------
+  a) Envio pela interface: menu → CENÁRIO E MÚSICA DAS FASES → aba
+     CUSTOMIZADOS → envie a imagem/áudio. Fica salvo no IndexedDB deste
+     navegador.
+  b) Pasta manual: public/assets/phases/custom/<personagem>/
+        stage.png (ou .jpg/.jpeg/.webp)  +  music.mp3 (ou .ogg/.m4a/.wav)
+
+  Sem arquivo customizado, o jogo usa o ORIGINAL como fallback. O botão
+  REMOVER apaga só o envio da interface e volta para a pasta custom/original.
 
 Nomes aceitos
 -------------
-  Cenário: stage.png (também .jpg, .jpeg, .webp) — imagem em landscape,
-           idealmente 1920 × 1080 ou 960 × 540. É esticada só na proporção
-           (cover) e centralizada; a linha do chão fica em y = 420.
-  Música:  music.mp3 (também .ogg, .m4a, .wav) — toca em loop durante a fase.
+  Cenário: stage.png, stage.jpg, stage.jpeg, stage.webp
+  Música:  music.mp3, music.ogg, music.m4a, music.wav
 
-O que NÃO precisa fazer
------------------------
-  Não renomeie para outros nomes, não trate nem edite as imagens: o jogo
-  carrega o arquivo como está. Se não houver arquivo, a fase mantém o cenário
-  procedural e o silêncio (comportamento padrão).
+  A imagem cobre a arena 960 × 540 sem deformar (cover) e a linha do chão
+  continua em y = 420. A música toca em loop durante a fase.
 
-Outra forma (sem mexer na pasta)
---------------------------------
-  No menu do jogo, abra "CENÁRIO E MÚSICA DAS FASES" e envie os arquivos.
-  Eles ficam salvos neste navegador (IndexedDB) e SOBREPÕEM esta pasta.
-  "REMOVER" no painel volta a usar o arquivo da pasta (ou o padrão).
+Ids de personagem/fase
+----------------------
+  plasmo, volt, sable, plantsfleshx, sentinela, omega
 
 Quem faz o quê no código
 ------------------------
-  src/assets/PhaseAssets.js    carrega, guarda e informa a origem (pasta/envio)
-  src/assets/PhaseMusic.js     toca em loop, pausa no menu, mudo persistente
-  src/ui/PhaseAssetsPanel.js   painel de envio no menu
-  src/game/Game.js             aplica cenário/música na fase em uso
+  src/assets/PhaseAssets.js        resolve original/custom e persiste a fonte
+  src/assets/PhaseMusic.js         toca em loop, pausa no menu, mudo persistente
+  src/ui/PhaseAssetsPanel.js       abas ORIGINAIS / CUSTOMIZADOS no menu
+  src/game/Game.js                 aplica cenário/música na fase em uso
   src/rendering/CanvasRenderer.js  desenha o cenário (cover) por cima do procedural
-  Ver ASSETS-ATLAS.md (seção de fases) para os detalhes.

@@ -2,8 +2,8 @@
 
 Jogo de luta tradicional em visão lateral, concebido sob a abordagem **Mobile First** e executado diretamente no navegador. A experiência principal é projetada primeiro para celulares, com combate preferencialmente em orientação horizontal e controles touchscreen multi-touch. A mesma aplicação é adaptada para computadores com teclado.
 
-> **Status:** protótipo jogável (alpha), atualizado em **2026-11-30**.
-> Combate, defesa, IA, movimentação, animação dos personagens, controles touch/teclado, modos Jogador vs CPU / CPU vs CPU, a campanha de 5 fases (rounds, cronômetro, pontuação e resultado) e **cenário + música por fase via transferência de arquivos** estão implementados.
+> **Status:** protótipo jogável (alpha), atualizado em **2026-12-08**.
+> Combate, defesa, IA, movimentação, animação dos personagens, controles touch/teclado, modos Jogador vs CPU / CPU vs CPU, a campanha de 5 fases (rounds, cronômetro, pontuação e resultado) e **cenários + músicas originais dos personagens, com espaço customizado e troca no menu**, estão implementados.
 > Progresso persistente/save, seleção de personagem, gamepad, sons de efeito (SFX), validação em celular físico, licenças de assets e publicação no Render ainda estão pendentes.
 
 ## Estado atual
@@ -25,8 +25,8 @@ Jogo de luta tradicional em visão lateral, concebido sob a abordagem **Mobile F
 - Campanha de 5 fases escalonadas (vida, paleta, escala e IA crescem), melhor de 3 rounds, bônus de fase e perfis de IA `elite`/`lendario`.
 - Arte real do Plasmo (Player 01), da Sable (adversária da fase 3) e do Plantsfleshx (adversário de médio alcance da fase 4), carregada por estado, com kits de personagem em `roster.js`; Sable e Plantsfleshx usam as spritesheets nativas importadas como estão, com célula e pivô por estado. A arte do Plantsfleshx olha nativamente para a esquerda (`meta.artFacing = -1`), então o sprite encara o oponente nas duas posições.
 - Overlay de debug (`?debug=1`) e pré-seleção de dificuldade (`?diff=`).
-- **Cenário e música por fase:** transferência de arquivos por fase da campanha (e pelo oponente correspondente na partida rápida) — envio pela interface (salvo no navegador) ou pasta `public/assets/phases/<fase>/`; sem arquivo, a fase mantém o cenário procedural e o silêncio. Detalhes em [Cenário e música por fase](#cenário-e-música-por-fase).
-- 207 checks automatizados em 19 arquivos, 48 suítes (`npm test`).
+- **Cenários e músicas originais + customizados:** cada personagem tem um pack original fixo em `public/assets/phases/<personagem>/` (Plasmo, Volt/Sukamura, Sable e Plantsfleshx) e um espaço customizado separado (envio pela interface ou `public/assets/phases/custom/<personagem>/`). O menu principal alterna **ORIGINAIS / CUSTOMIZADOS**; sem custom, o original é usado como fallback. Detalhes em [Cenário e música por fase](#cenário-e-música-por-fase).
+- 211 checks automatizados em 19 arquivos, 48 suítes (`npm test`).
 
 ### Ainda não implementado
 
@@ -187,19 +187,19 @@ O mapeamento fica em `src/config/controls.js`. É possível manter uma direção
 
 ## Cenário e música por fase
 
-Cada fase da campanha pode receber **um cenário (imagem) e uma música**, transferidos de duas formas — a leitura é a mesma, com precedência **envio da interface > pasta > padrão**:
+Cada personagem/fase tem **dois espaços separados** de cenário (imagem) e música:
 
-1. **Interface:** no menu, **CENÁRIO E MÚSICA DAS FASES** → envie um arquivo por campo (botão ou arrastar para o quadro). O arquivo fica salvo no navegador (IndexedDB) e **sobrepõe a pasta**; **REMOVER** volta ao arquivo da pasta ou ao padrão.
-2. **Pasta versionada:** copie para `public/assets/phases/<fase>/` com os nomes `stage.png` e `music.mp3` (aceitos também `.jpg`/`.jpeg`/`.webp` e `.ogg`/`.m4a`/`.wav`). Veja `public/assets/phases/LEIA-ME.txt`.
+1. **ORIGINAIS (fixos, versionados):** arquivos em `public/assets/phases/<personagem>/` com os nomes `stage.png` (aceitos também `.jpg`/`.jpeg`/`.webp`) e `music.mp3` (aceitos também `.ogg`/`.m4a`/`.wav`). Já vêm no projeto para **Plasmo** (arena do jogador na partida rápida), **Volt/Sukamura** (somente música), **Sable** e **Plantsfleshx**. O envio da interface **não** altera esses arquivos.
+2. **CUSTOMIZADOS (separados):** envio pela interface (salvo no IndexedDB deste navegador) **ou** arquivos copiados para `public/assets/phases/custom/<personagem>/`. Sem custom, o original é usado como fallback.
 
-Sem arquivo, a fase mantém o **cenário procedural** e o **silêncio** (comportamento padrão, sem mudança de balanceamento).
+No **menu principal**, o seletor **ORIGINAIS / CUSTOMIZADOS** troca a fonte usada na partida; a escolha é persistida no navegador (`us.assets.source`). O painel **CENÁRIO E MÚSICA DAS FASES** tem as mesmas duas abas, com prévia de música, miniatura do cenário, envio por botão/arrastar-e-soltar e **REMOVER** (apaga só o envio da interface e volta para a pasta custom/original).
 
-- **Onde vale:** campanha (fase própria) e partida rápida contra o oponente que tem fase correspondente (`?enemy=sable` → fase `sable`, `?enemy=plantsfleshx` → fase `plantsfleshx`); sem correspondência, padrão.
+- **Onde vale:** campanha (fase própria) e partida rápida. Oponente com kit (`?enemy=sable` → fase `sable`, `?enemy=plantsfleshx` → fase `plantsfleshx`) usa os assets dele; sem oponente com kit, a partida rápida usa a arena/música do jogador (Plasmo por padrão).
 - **Cenário:** imagem em landscape (ideal 1920 × 1080 ou 960 × 540), cobre a arena 960 × 540 sem deformar (cover, centralizada); a linha do chão continua em `y = 420`.
 - **Música:** toca em loop durante a fase, pausa ao abrir o menu e retoma ao fechar (sem reiniciar a faixa). O botão **SOM** no rodapé liga/desliga e persiste a escolha.
 - **Validação:** imagem × áudio é conferida por MIME **ou** extensão (Windows pode enviar `type` vazio); arquivo inválido mostra erro em pt-BR e nada é salvo.
 
-Quem faz o quê: `src/assets/PhaseAssets.js` (carrega/guarda/informa origem), `src/assets/PhaseMusic.js` (loop/pausa/mudo), `src/ui/PhaseAssetsPanel.js` (painel de envio), `Game.setPhaseAssets`/`refreshPhaseAssets` (aplica na fase em uso) e `CanvasRenderer.drawStage` (desenho cover).
+Quem faz o quê: `src/assets/PhaseAssets.js` (resolve original/custom, guarda e informa origem), `src/assets/PhaseMusic.js` (loop/pausa/mudo), `src/ui/PhaseAssetsPanel.js` (abas de envio/prévia), `Game.setPhaseAssets`/`setAssetSource`/`refreshPhaseAssets` (aplica na fase em uso) e `CanvasRenderer.drawStage` (desenho cover).
 
 ## Estrutura de diretórios
 

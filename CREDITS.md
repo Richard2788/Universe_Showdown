@@ -15,10 +15,12 @@
 | Personagem | Oponente placeholder | Desenho procedural em `PlaceholderAtlas.js` | Original do projeto (a confirmar) | Provisório |
 | Template | `knight.json` | Template de formato de animação | Original do projeto | Sem PNG |
 | Cenário | Arena e parallax | Desenho procedural em `CanvasRenderer.js` | Original do projeto | Provisório |
-| Cenário | Cenário por fase (transferido) | Arquivos enviados pelo jogador ou copiados para `public/assets/phases/<fase>/` — não versionados por padrão | Do usuário que enviar; verificar antes de redistribuir | Sob demanda |
+| Cenário | Cenários originais dos personagens | `public/assets/phases/<personagem>/stage.*` — Plasmo, Sable e Plantsfleshx; Volt/Sukamura não tem cenário | Fornecidos pelo autor; licença a confirmar | Pendente |
+| Cenário | Cenário customizado | Enviado pelo jogador (IndexedDB) ou copiado para `public/assets/phases/custom/<personagem>/` | Do usuário que enviar; verificar antes de redistribuir | Sob demanda |
 | UI | HUD, menu e controles | HTML/CSS do projeto | Original do projeto | — |
 | Fontes | `Inter, ui-sans-serif, system-ui` | Fontes do sistema operacional; nenhum arquivo empacotado | Respectivas licenças do sistema | — |
-| Áudio | Música por fase (transferida) | Arquivos enviados pelo jogador ou `public/assets/phases/<fase>/music.*` — nenhum no repositório | Do usuário que enviar; verificar antes de redistribuir | Sob demanda |
+| Áudio | Músicas originais dos personagens | `public/assets/phases/<personagem>/music.mp3` — Plasmo ("The Finalizer", TEKKEN Project/Bandai Namco), Volt ("Hacked", TEKKEN Project/Bandai Namco), Sable ("Go! Alex! Hope is Born!", JAM Project/SF6), Plantsfleshx ("Breaker's Yard", Seth Grey) | Desconhecida / a confirmar | **Pendente** |
+| Áudio | Música customizada | Enviada pelo jogador (IndexedDB) ou copiada para `public/assets/phases/custom/<personagem>/music.*` | Do usuário que enviar; verificar antes de redistribuir | Sob demanda |
 | Áudio | Efeitos sonoros | Não implementados | — | Pendente |
 | Dependência | Vite 7.3.8 | npm | MIT | OK |
 | Dependência | SAT.js (`sat`) 0.9.0 | npm | MIT | Declarada, não usada |
@@ -132,7 +134,7 @@ Dados de runtime: `src/characters/Plantsfleshx.js` (grade, pivôs, `groundOffset
 ## 4. Cenário e efeitos
 
 - Arena, chão, montanhas e ruínas são desenhados proceduralmente em `src/rendering/CanvasRenderer.js`.
-- Não há PNG de cenário nem camadas parallax externas nesta versão — **exceto o cenário por fase**: o jogador pode transferir uma imagem por fase (pela interface ou para `public/assets/phases/<fase>/stage.*`), que é desenhada por cima do procedural. Esses arquivos **não vêm do repositório**; antes de redistribuir uma build que os inclua, registrar origem/licença de cada um.
+- Não há PNG de cenário nem camadas parallax externas no desenho procedural — **exceto os cenários dos personagens**: `public/assets/phases/<personagem>/stage.*` (originais, versionados: Plasmo, Sable e Plantsfleshx) e `public/assets/phases/custom/<personagem>/stage.*` (customizados, opcionais). O cenário original é desenhado por cima do procedural; o customizado usa o original como fallback. Registrar origem/licença de qualquer cenário incluído em uma build distribuída.
 - Efeitos de bloqueio (escudo, faíscas e anel de choque) são desenhados em Canvas.
 - A marca de contato no frame ativo é um indicador visual de depuração.
 
@@ -148,7 +150,13 @@ Dados de runtime: `src/characters/Plantsfleshx.js` (grade, pivôs, `groundOffset
 ## 6. Áudio
 
 - Nenhum efeito sonoro ou voz implementado.
-- **Música por fase:** o jogo reproduz em loop um arquivo `music.*` por fase quando ele existe — enviado pelo jogador (IndexedDB, não sai do navegador) ou colocado em `public/assets/phases/<fase>/`. **Não há arquivos de áudio no repositório.** Ao adicionar um à pasta, registrar aqui autor, origem e licença.
+- **Músicas originais (fixas):** arquivos `public/assets/phases/<personagem>/music.mp3` versionados com o projeto:
+  - `plasmo/music.mp3` — "The Finalizer" (TEKKEN Project & Bandai Namco Game Music), fornecido pelo autor em `Downloads/plasmo_mus_e_scenario/`;
+  - `volt/music.mp3` — "Hacked" (TEKKEN Project & Bandai Namco Game Music), fornecido em `Downloads/sukamura_mus/` (Sukamura é o placeholder "Volt"; sem sprites/cenário);
+  - `sable/music.mp3` — "Go! Alex! Hope is Born!" (JAM Project / Street Fighter 6), fornecido em `Downloads/sable_mus_e_scenario/`;
+  - `plantsfleshx/music.mp3` — "Breaker's Yard" (Seth Grey), fornecido em `Downloads/plantsfleshx_mus_e_scenario/`.
+  **Licenças de redistribuição não confirmadas** — registrar/regularizar antes de publicar uma build.
+- **Música customizada:** enviada pelo jogador (IndexedDB, não sai do navegador) ou colocada em `public/assets/phases/custom/<personagem>/music.*`. Sem custom, o original é usado como fallback.
 - Ao adicionar áudio:
   - registrar autor, origem e licença;
   - confirmar permissão para uso e modificação;

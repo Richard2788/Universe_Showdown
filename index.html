@@ -57,6 +57,13 @@
           </div>
           <p class="menu-hint">CADA DIFICULDADE LIBERA MAIS GOLPES E REFLEXOS MAIS RÁPIDOS</p>
           <div class="menu-phases" id="menu-phases" aria-label="Fases da campanha"></div>
+          <div class="menu-assets-source">
+            <span class="menu-hint">CENÁRIO E MÚSICA</span>
+            <div class="menu-source" id="menu-source" role="group" aria-label="Fonte dos cenários e músicas">
+              <button type="button" data-source="original" class="is-selected">ORIGINAIS</button>
+              <button type="button" data-source="custom">CUSTOMIZADOS</button>
+            </div>
+          </div>
           <button type="button" class="menu-start primary" id="start-campaign">CAMPANHA · 5 FASES</button>
           <button type="button" class="menu-start" id="start-pvc">JOGAR · PLAYER vs CPU</button>
           <button type="button" class="menu-start" id="start-cvc">ASSISTIR · CPU vs CPU</button>
@@ -67,11 +74,11 @@
       <div class="assets-overlay" id="assets-overlay" aria-label="Cenário e música das fases">
         <div class="assets-card">
           <button id="assets-close" type="button" aria-label="Fechar" class="menu-close">✕</button>
-          <span class="menu-kicker">TRANSFERÊNCIA DE ARQUIVOS</span>
+          <span class="menu-kicker">ORIGINAIS × CUSTOMIZADOS</span>
           <h2>CENÁRIO E MÚSICA</h2>
-          <p class="menu-sub">Envie um cenário (imagem) e uma música por fase — vale para a campanha e para a partida contra esse oponente.</p>
+          <p class="menu-sub">Abas separadas: os ORIGINAIS são fixos por personagem; os CUSTOMIZADOS aceitam envio de imagem/áudio (ou arquivos na pasta custom). Sem custom, o original é usado.</p>
           <div class="assets-list" id="assets-list"></div>
-          <p class="menu-hint">TAMBÉM FUNCIONA COPIANDO OS ARQUIVOS PARA <b>public/assets/phases/&lt;fase&gt;/stage.png</b> E <b>music.mp3</b> — O ENVIO DA INTERFACE FICA SALVO NESTE NAVEGADOR E SOBREPÕEM A PASTA.</p>
+          <p class="menu-hint">ORIGINAIS: <b>public/assets/phases/&lt;personagem&gt;/</b> · CUSTOMIZADOS: <b>public/assets/phases/custom/&lt;personagem&gt;/</b> (stage.png + music.mp3) — o envio da interface fica salvo neste navegador.</p>
           <button type="button" class="menu-start" id="assets-close-bottom">VOLTAR</button>
         </div>
       </div>

@@ -10,7 +10,7 @@ import { RunDetector } from '../core/RunDetector.js';
 import { GameLoop } from '../core/GameLoop.js';
 import { HUD } from '../ui/HUD.js';
 import { MatchManager } from './MatchManager.js';
-import { PhaseAssets, phaseForCharacter } from '../assets/PhaseAssets.js';
+import { PhaseAssets, phaseForCharacter, ORIGINAL_SOURCE, readAssetSource } from '../assets/PhaseAssets.js';
 import { PhaseMusic } from '../assets/PhaseMusic.js';
 import { PHASES } from '../config/match.js';
 import {
@@ -48,10 +48,15 @@ export class Game {
     });
     this.enemy = new Fighter(ENEMY_SPAWN_X, '#ff638c', -1);
     this.kitArtLoads = new Map();
-    // ── Cenário e música por fase (transferência de arquivos) ──
-    // Prioridade: envio no painel "Cenário e Música" (IndexedDB do navegador)
-    // > pasta public/assets/phases/<fase>/ > cenário procedural + silêncio.
-    this.phaseAssets = new PhaseAssets();
+    // ── Cenário e música por fase (originais + customizados) ──
+    // Fonte ativa: `original` (pasta versionada) ou `custom` (envio da
+    // interface + pasta custom, com fallback para o original). A escolha é
+    // feita no menu e persistida no navegador; `original` é o padrão.
+    const assetStorage = typeof localStorage !== 'undefined' ? localStorage : null;
+    this.phaseAssets = new PhaseAssets({
+      source: readAssetSource(assetStorage) ?? ORIGINAL_SOURCE,
+      storage: assetStorage,
+    });
     this.music = new PhaseMusic({ assets: this.phaseAssets });
     this.activePhaseId = null; // fase cujos assets estão em uso (null = procedural)
     this.setupAnimators();
@@ -396,11 +401,21 @@ export class Game {
   /** Fase da partida rápida: o oponente com kit mapeia para a fase dele. */
   quickMatchPhase() {
     // O kit expõe `id` ('sable'), não `character` — o mapeamento é por id.
-    return phaseForCharacter(this.enemyKit?.id, PHASES);
+    const phase = phaseForCharacter(this.enemyKit?.id, PHASES);
+    if (phase) return phase;
+    // Sem oponente com kit, a partida rápida usa a arena/música do JOGADOR
+    // (Plasmo por padrão). Assim os assets originais do Plasmo têm onde tocar
+    // mesmo ele não sendo uma fase da campanha.
+    const playerId = this.playerKit?.id;
+    if (!playerId) return null;
+    return {
+      id: playerId,
+      name: this.playerKit.label,
+      title: 'Arena do jogador',
+    };
   }
 
-  /**
-   * Ativa cenário e música de uma fase (`null` = fundo procedural e silêncio).
+  /** Ativa cenário e música de uma fase (`null` = fundo procedural e silêncio).
    * A campanha chama com a fase atual; a partida rápida, com a fase do
    * oponente. Os dois carregamentos são assíncronos e são cancelados se a
    * fase mudar antes de terminar.
@@ -410,6 +425,20 @@ export class Game {
     this.applyStage(phase?.id ?? null);
     if (phase) this.music.play(phase.id).catch(() => {});
     else this.music.stop();
+  }
+
+  /**
+   * Troca entre os assets ORIGINAIS e os CUSTOMIZADOS (menu). Se uma fase
+   * estiver em uso, o cenário troca na hora e a música passa a ser a da nova
+   * fonte — sem tocar enquanto o menu estiver aberto.
+   */
+  setAssetSource(source) {
+    const active = this.phaseAssets.setSource(source);
+    if (!this.activePhaseId) return active;
+    this.applyStage(this.activePhaseId);
+    if (this.mode === 'menu') this.music.stop();
+    else this.music.refresh(this.activePhaseId).catch(() => {});
+    return active;
   }
 
   /** Desenha o cenário da fase se houver (envio ou pasta); senão, procedural. */
@@ -428,7 +457,8 @@ export class Game {
     await this.phaseAssets.refresh(phaseId);
     if (this.activePhaseId !== phaseId) return;
     await this.applyStage(phaseId);
-    await this.music.refresh(phaseId);
+    if (this.mode === 'menu') this.music.stop();
+    else await this.music.refresh(phaseId);
   }
 
   /** Configura o oponente e o HUD para a fase atual da campanha. */
@@ -522,7 +552,10 @@ export class Game {
     this.previousMode = null;
     this.hud.setCampaign(this.mode === 'campanha');
     this.runDetector.reset(); // não herda o duplo-toque de antes do menu
-    this.music.resume(); // retoma a mesma faixa, sem reiniciar
+    // `play` retoma a MESMA faixa quando a fase não mudou; se a fonte de
+    // assets foi trocada no menu (ou a música parou), carrega a nova.
+    if (this.activePhaseId) this.music.play(this.activePhaseId).catch(() => {});
+    else this.music.resume();
   }
 
   /** Troca a dificuldade da CPU em tempo real (atalhos 1/2/3 e menu). */

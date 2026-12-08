@@ -36,6 +36,28 @@ export const MUSIC_CANDIDATES = Object.freeze([
 export const STAGE_KIND = 'stage';
 export const MUSIC_KIND = 'music';
 
+/**
+ * Fonte ativa dos assets:
+ *   - `original` → SOMENTE a pasta versionada `public/assets/phases/<fase>/`;
+ *   - `custom`   → envio da interface e pasta `public/assets/phases/custom/`,
+ *                  com fallback para o original quando não houver custom.
+ *
+ * A escolha é global (menu) e persistida no navegador.
+ */
+export const ORIGINAL_SOURCE = 'original';
+export const CUSTOM_SOURCE = 'custom';
+export const ASSET_SOURCES = Object.freeze([ORIGINAL_SOURCE, CUSTOM_SOURCE]);
+export const ASSET_SOURCE_KEY = 'us.assets.source';
+
+/**
+ * Padrão do módulo = custom para preservar o contrato antigo de precedência
+ * (envio > pasta). O jogo passa a fonte persistida e usa `original` por padrão.
+ */
+export const DEFAULT_ASSET_SOURCE = CUSTOM_SOURCE;
+
+/** Pasta reservada para arquivos customizados copiados manualmente. */
+export const CUSTOM_PHASES_DIR = '/assets/phases/custom';
+
 const STAGE_EXTS = Object.freeze(['png', 'jpg', 'jpeg', 'webp', 'gif']);
 const MUSIC_EXTS = Object.freeze(['mp3', 'ogg', 'oga', 'wav', 'm4a', 'aac', 'webm']);
 const KINDS = Object.freeze([STAGE_KIND, MUSIC_KIND]);
@@ -45,9 +67,43 @@ export function safePhaseId(phaseId) {
   return typeof phaseId === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(phaseId);
 }
 
-/** Caminho público de um arquivo de fase: `/assets/phases/<fase>/<arquivo>`. */
+/** Caminho público de um arquivo ORIGINAL: `/assets/phases/<fase>/<arquivo>`. */
 export function phaseAssetPath(phaseId, file) {
   return `${PHASES_DIR}/${phaseId}/${file}`;
+}
+
+/** Caminho público de um arquivo CUSTOM copiado à mão. */
+export function customPhaseAssetPath(phaseId, file) {
+  return `${CUSTOM_PHASES_DIR}/${phaseId}/${file}`;
+}
+
+/** `true` quando o valor é uma fonte conhecida (`original` | `custom`). */
+export function isAssetSource(value) {
+  return ASSET_SOURCES.includes(value);
+}
+
+/** Normaliza uma fonte desconhecida para o padrão informado. */
+export function normalizeAssetSource(value, fallback = DEFAULT_ASSET_SOURCE) {
+  return isAssetSource(value) ? value : fallback;
+}
+
+/** Lê a fonte persistida; `null` quando não há escolha válida salva. */
+export function readAssetSource(storage) {
+  try {
+    const value = storage?.getItem(ASSET_SOURCE_KEY);
+    return isAssetSource(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Persiste a fonte escolhida (silencioso sem localStorage). */
+export function writeAssetSource(storage, source) {
+  try {
+    if (isAssetSource(source)) storage?.setItem(ASSET_SOURCE_KEY, source);
+  } catch {
+    // Modo privado/sem storage: a escolha vale só para esta sessão.
+  }
 }
 
 /** Extensão minúscula sem o ponto (`'stage.PNG'` → `'png'`). */
@@ -117,7 +173,13 @@ export function phaseForCharacter(character, phases) {
 /** Resumo da origem de um asset para a UI: `upload` | `folder` | `null`. */
 export function describeSource(entry) {
   if (!entry) return null;
-  return { source: entry.source, name: entry.name, src: entry.src ?? null };
+  return {
+    source: entry.source,
+    name: entry.name,
+    src: entry.src ?? null,
+    origin: entry.origin ?? null,
+    fallback: Boolean(entry.fallback),
+  };
 }
 
 // ── Armazenamento dos envios (IndexedDB, com fallback em memória) ──────────
@@ -291,39 +353,57 @@ export class PhaseAssets {
   /**
    * @param {object} [options]
    * @param {object} [options.store] store de envios (padrão: IndexedDB/memória)
+   * @param {'original'|'custom'} [options.source] fonte ativa
+   * @param {Storage} [options.storage] onde persistir a fonte ativa
    * @param {(url:string)=>Promise<object|null>} [options.loadImage]
    * @param {(url:string)=>Promise<boolean|null>} [options.probeAudio]
    * @param {(blob:Blob)=>string} [options.createObjectURL]
    * @param {(url:string)=>void} [options.revokeObjectURL]
    */
-  constructor({ store, loadImage, probeAudio, createObjectURL, revokeObjectURL } = {}) {
+  constructor({
+    store, source, storage, loadImage, probeAudio, createObjectURL, revokeObjectURL,
+  } = {}) {
     this.store = store ?? createPhaseStore();
+    this.storage = storage
+      ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+    this.source = normalizeAssetSource(source ?? readAssetSource(this.storage));
     this.loadImage = loadImage ?? defaultLoadImage;
     this.probeAudio = probeAudio ?? defaultProbeAudio;
     this.createObjectURL = createObjectURL
       ?? ((blob) => (typeof URL !== 'undefined' ? URL.createObjectURL(blob) : ''));
     this.revokeObjectURL = revokeObjectURL
       ?? ((url) => { try { URL.revokeObjectURL(url); } catch { /* noop */ } });
-    this.cache = new Map(); // phaseId → Promise<{ stage, music }>
+    this.cache = new Map(); // `${source}:${phaseId}` → Promise<{ stage, music }>
     this.objectUrls = new Map(); // `${phaseId}:${kind}` → blob URL criada
   }
 
+  /** Troca a fonte ativa e persiste a escolha. Retorna a fonte normalizada. */
+  setSource(source) {
+    this.source = normalizeAssetSource(source);
+    writeAssetSource(this.storage, this.source);
+    return this.source;
+  }
+
   /**
-   * Resolve os assets de uma fase (cacheada):
-   * `{ stage: {image, src, source, name} | null, music: {url, src, source, name} | null }`.
+   * Resolve os assets de uma fase (cacheada por fonte):
+   * `{ stage: {image, src, source, origin, name} | null, music: {url, src, source, origin, name} | null }`.
    * `source` é `'upload'` (envio pela interface) ou `'folder'` (pasta da fase).
+   * `origin` é `'original'` (pasta versionada) ou `'custom'` (envio/pasta custom).
+   * `fallback` indica que o modo custom caiu no original.
    */
-  async resolve(phaseId) {
+  async resolve(phaseId, source = this.source) {
+    const mode = normalizeAssetSource(source);
     if (!safePhaseId(phaseId)) return { stage: null, music: null };
-    if (!this.cache.has(phaseId)) {
-      this.cache.set(phaseId, this._load(phaseId));
+    const key = `${mode}:${phaseId}`;
+    if (!this.cache.has(key)) {
+      this.cache.set(key, this._load(phaseId, mode));
     }
-    return this.cache.get(phaseId);
+    return this.cache.get(key);
   }
 
   /** Descarta o cache (e as blob URLs) de uma fase — chamado após enviar/remover. */
   async refresh(phaseId) {
-    this.cache.delete(phaseId);
+    for (const source of ASSET_SOURCES) this.cache.delete(`${source}:${phaseId}`);
     const prefix = `${phaseId}:`;
     for (const key of [...this.objectUrls.keys()]) {
       if (!key.startsWith(prefix)) continue;
@@ -332,9 +412,9 @@ export class PhaseAssets {
     }
   }
 
-  /** Resumo para a UI: `{ stage: {source, name, src} | null, music: ... }`. */
-  async describe(phaseId) {
-    const { stage, music } = await this.resolve(phaseId);
+  /** Resumo para a UI: `{ stage: {source, name, src, origin, fallback} | null, music: ... }`. */
+  async describe(phaseId, source = this.source) {
+    const { stage, music } = await this.resolve(phaseId, source);
     return { stage: describeSource(stage), music: describeSource(music) };
   }
 
@@ -376,61 +456,88 @@ export class PhaseAssets {
     }
   }
 
-  async _load(phaseId) {
+  async _load(phaseId, source) {
     let override = null;
-    try {
-      override = await this.store.get(phaseId);
-    } catch (error) {
-      console.warn('[Universe Showdown] envios da fase indisponíveis:', error);
+    // No modo original o envio da interface é ignorado por completo.
+    if (source === CUSTOM_SOURCE) {
+      try {
+        override = await this.store.get(phaseId);
+      } catch (error) {
+        console.warn('[Universe Showdown] envios da fase indisponíveis:', error);
+      }
     }
     return {
-      stage: await this._loadStage(phaseId, override),
-      music: await this._loadMusic(phaseId, override),
+      stage: await this._loadStage(phaseId, source, override),
+      music: await this._loadMusic(phaseId, source, override),
     };
   }
 
-  /** Cenário: envio (blob) primeiro, depois a pasta da fase. */
-  async _loadStage(phaseId, override) {
-    const blob = override?.stage;
+  /** Pastas consultadas, em ordem, para a fonte pedida. */
+  _folders(source) {
+    if (source !== CUSTOM_SOURCE) {
+      return [{ dir: PHASES_DIR, origin: ORIGINAL_SOURCE, fallback: false }];
+    }
+    return [
+      { dir: CUSTOM_PHASES_DIR, origin: CUSTOM_SOURCE, fallback: false },
+      { dir: PHASES_DIR, origin: ORIGINAL_SOURCE, fallback: true },
+    ];
+  }
+
+  /** Cenário: envio (blob) → pasta custom → pasta original (fallback). */
+  async _loadStage(phaseId, source, override) {
+    const blob = source === CUSTOM_SOURCE ? override?.stage : null;
     if (blob) {
       const url = this.createObjectURL(blob);
       this.objectUrls.set(`${phaseId}:stage`, url);
       const image = await this.loadImage(url);
       if (image) {
         return {
-          image, src: image.src || url, source: 'upload',
-          name: override.stageName ?? 'arquivo enviado',
+          image, src: image.src || url, source: 'upload', origin: CUSTOM_SOURCE,
+          fallback: false, name: override.stageName ?? 'arquivo enviado',
         };
       }
-      // Envio corrompido/incompatível: descarta e cai para a pasta.
+      // Envio corrompido/incompatível: descarta e cai para as pastas.
       this.revokeObjectURL(url);
       this.objectUrls.delete(`${phaseId}:stage`);
     }
-    for (const file of STAGE_CANDIDATES) {
-      const url = phaseAssetPath(phaseId, file);
-      const image = await this.loadImage(url);
-      if (image) return { image, src: image.src || url, source: 'folder', name: file };
+    for (const { dir, origin, fallback } of this._folders(source)) {
+      for (const file of STAGE_CANDIDATES) {
+        const url = `${dir}/${phaseId}/${file}`;
+        const image = await this.loadImage(url);
+        if (image) {
+          return {
+            image, src: image.src || url, source: 'folder', origin, fallback, name: file,
+          };
+        }
+      }
     }
     return null;
   }
 
-  /** Música: envio (blob) primeiro, depois a pasta da fase. */
-  async _loadMusic(phaseId, override) {
-    const blob = override?.music;
+  /** Música: envio (blob) → pasta custom → pasta original (fallback). */
+  async _loadMusic(phaseId, source, override) {
+    const blob = source === CUSTOM_SOURCE ? override?.music : null;
     if (blob) {
       const url = this.createObjectURL(blob);
       this.objectUrls.set(`${phaseId}:music`, url);
       const exists = await this.probeAudio(url);
       if (exists) {
-        return { url, src: url, source: 'upload', name: override.musicName ?? 'arquivo enviado' };
+        return {
+          url, src: url, source: 'upload', origin: CUSTOM_SOURCE, fallback: false,
+          name: override.musicName ?? 'arquivo enviado',
+        };
       }
       this.revokeObjectURL(url);
       this.objectUrls.delete(`${phaseId}:music`);
     }
-    for (const file of MUSIC_CANDIDATES) {
-      const url = phaseAssetPath(phaseId, file);
-      const exists = await this.probeAudio(url);
-      if (exists) return { url, src: url, source: 'folder', name: file };
+    for (const { dir, origin, fallback } of this._folders(source)) {
+      for (const file of MUSIC_CANDIDATES) {
+        const url = `${dir}/${phaseId}/${file}`;
+        const exists = await this.probeAudio(url);
+        if (exists) {
+          return { url, src: url, source: 'folder', origin, fallback, name: file };
+        }
+      }
     }
     return null;
   }
